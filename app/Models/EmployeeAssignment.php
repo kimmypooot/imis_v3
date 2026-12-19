@@ -60,11 +60,11 @@ class EmployeeAssignment extends Model
      */
     public function scopeHeadingOn(Builder $query, ?Carbon $date = null): void
     {
-        $day = ($date ?? today())->toDateString();
+        $date ??= today();
 
         $query->where('kind', AssignmentKind::Designation)->where('as_head', true)
-            ->where('effective_date', '<=', $day)
-            ->where(fn (Builder $query) => $query->whereNull('end_date')->orWhere('end_date', '>=', $day));
+            ->whereDate('effective_date', '<=', $date)
+            ->where(fn (Builder $query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', $date));
     }
 
     /**

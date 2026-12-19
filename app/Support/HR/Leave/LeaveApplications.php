@@ -22,6 +22,7 @@ use App\Support\HR\Signatures;
 use App\Support\Notifications\NotificationTemplates;
 use App\Support\Settings\Settings;
 use Carbon\CarbonPeriod;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -676,6 +677,14 @@ class LeaveApplications
         });
     }
 
+    /** @return Builder<LeaveApplicationStep> */
+    private function pendingSteps(): Builder
+    {
+        return LeaveApplicationStep::query()
+            ->where('action', LeaveStepAction::Pending)
+            ->whereHas('application', fn ($query) => $query->where('status', LeaveApplicationStatus::ForReview)->whereColumn('leave_applications.current_step', 'leave_application_steps.step'));
+    }
+
     /**
      * Pending steps this person can act on now.
      *
@@ -683,9 +692,7 @@ class LeaveApplications
      */
     public function queueFor(User $user): Collection
     {
-        return LeaveApplicationStep::query()
-            ->where('action', LeaveStepAction::Pending)
-            ->whereHas('application', fn ($query) => $query->where('status', LeaveApplicationStatus::ForReview)->whereColumn('leave_applications.current_step', 'leave_application_steps.step'))
+        return $this->pendingSteps()
             ->with(['application.employee.user.organizationalUnit', 'application.leaveType'])
             ->orderBy('created_at')
             ->get()
@@ -701,7 +708,8 @@ class LeaveApplications
     public function isApprover(User $user): bool
     {
         if ($this->onPaper()) {
-            return $this->queueFor($user)->isNotEmpty();
+            // Shown on every page: skip loading the queue when nothing is pending.
+            return $this->pendingSteps()->exists() && $this->queueFor($user)->isNotEmpty();
         }
 
         return $user->hasAnyPermission([PermissionName::LeaveCertify->value, PermissionName::LeaveApprove->value])
