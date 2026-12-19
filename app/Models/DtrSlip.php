@@ -85,6 +85,6 @@ class DtrSlip extends Model
      */
     public function scopeOverlapping(Builder $query, Carbon $from, Carbon $to): void
     {
-        $query->whereDate('date_from', '<=', $to)->whereDate('date_to', '>=', $from);
+        $query->where('date_from', '<=', $to->toDateString())->where('date_to', '>=', $from->toDateString());
     }
 }

@@ -4,8 +4,12 @@ namespace App\Support\Executive\Sources;
 
 use App\Models\Application;
 use App\Support\Executive\MetricFeed;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Pool;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
+use Throwable;
 
 /**
  * Exec-2: a connected system's summary feed. IMIS asks the system's
@@ -42,18 +46,41 @@ class SystemFeedSource implements MetricSource
         return 'system';
     }
 
-    public function collect(): array
-    {
-        if (blank($this->application->feed_key)) {
-            throw new RuntimeException('No feed key yet — generate one in Executive Dashboard → Settings.');
-        }
+    /** An answer fetched ahead in a pool (see `queue()`), so several systems are asked at once. */
+    public Response|Throwable|null $prefetched = null;
 
-        $response = Http::withToken($this->application->feed_key)
+    public function hasFeedKey(): bool
+    {
+        return filled($this->application->feed_key);
+    }
+
+    /** Adds this system's request to a pool, under its key. */
+    public function queue(Pool $pool): mixed
+    {
+        return $this->request($pool->as($this->key()));
+    }
+
+    private function request(PendingRequest $request): mixed
+    {
+        return $request->withToken($this->application->feed_key)
             ->acceptJson()
             ->timeout(self::TIMEOUT_SECONDS)
             ->connectTimeout(5)
             ->withoutRedirecting()
             ->get($this->application->feed_url);
+    }
+
+    public function collect(): array
+    {
+        if (! $this->hasFeedKey()) {
+            throw new RuntimeException('No feed key yet — generate one in Executive Dashboard → Settings.');
+        }
+
+        $response = $this->prefetched ?? $this->request(Http::createPendingRequest());
+
+        if ($response instanceof Throwable) {
+            throw $response;
+        }
 
         if (! $response->successful()) {
             throw new RuntimeException("The system answered HTTP {$response->status()}.");

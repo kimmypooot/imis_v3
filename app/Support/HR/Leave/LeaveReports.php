@@ -40,7 +40,7 @@ class LeaveReports
     public function onLeave(Carbon $day): Collection
     {
         return $this->approved()
-            ->whereDate('date_from', '<=', $day)->whereDate('date_to', '>=', $day)
+            ->where('date_from', '<=', $day->toDateString())->where('date_to', '>=', $day->toDateString())
             ->get()
             ->filter(fn (LeaveApplication $application) => $application->covers($day))
             ->map(fn (LeaveApplication $application) => [

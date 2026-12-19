@@ -39,7 +39,7 @@ class LeaveDesignation extends Model
     public function scopeActiveOn(Builder $query, ?Carbon $date = null): void
     {
         $date ??= today();
-        $query->whereDate('date_from', '<=', $date)->whereDate('date_to', '>=', $date);
+        $query->where('date_from', '<=', $date->toDateString())->where('date_to', '>=', $date->toDateString());
     }
 
     /** @return Attribute<string, never> */

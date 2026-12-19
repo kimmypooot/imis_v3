@@ -50,7 +50,7 @@ class ApprovalDelegation extends Model
     public function scopeActiveOn(Builder $query, ?Carbon $date = null): void
     {
         $date ??= today();
-        $query->whereNull('ended_at')->whereDate('date_from', '<=', $date)->whereDate('date_to', '>=', $date);
+        $query->whereNull('ended_at')->where('date_from', '<=', $date->toDateString())->where('date_to', '>=', $date->toDateString());
     }
 
     /**
@@ -60,6 +60,6 @@ class ApprovalDelegation extends Model
      */
     public function scopeCurrentOrUpcoming(Builder $query): void
     {
-        $query->whereNull('ended_at')->whereDate('date_to', '>=', today());
+        $query->whereNull('ended_at')->where('date_to', '>=', today()->toDateString());
     }
 }

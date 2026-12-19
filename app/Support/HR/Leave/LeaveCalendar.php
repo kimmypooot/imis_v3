@@ -105,7 +105,7 @@ class LeaveCalendar
      */
     public function holidays(Carbon $start, Carbon $end, ?int $unitId = null, bool $forOffice = false): Collection
     {
-        return (new HolidayCalendar)->between($start, $end, $unitId, $forOffice)
+        return app(HolidayCalendar::class)->between($start, $end, $unitId, $forOffice)
             ->map(fn (Holiday $holiday) => ['date' => $holiday->date->toDateString(), 'name' => $holiday->name, 'day_off' => $holiday->type->isDayOff()]);
     }
 }

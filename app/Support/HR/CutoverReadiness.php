@@ -70,7 +70,7 @@ class CutoverReadiness
         $add('Leave', 'Everyone has leave credits (imported or opening balance)', $noCredits === 0,
             $noCredits ? "{$noCredits} with an empty leave card" : 'All have credits', '/admin/hr/leave');
 
-        $holidays = (new HolidayCalendar)->between(today()->startOfYear(), today()->endOfYear())->count();
+        $holidays = app(HolidayCalendar::class)->between(today()->startOfYear(), today()->endOfYear())->count();
         $add('Leave', 'This year\'s holidays are entered', $holidays > 0, $holidays ? "{$holidays} entered" : 'None for '.today()->year, '/admin/hr/leave/holidays');
 
         $supervisors = app(Supervisors::class);

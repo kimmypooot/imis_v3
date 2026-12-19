@@ -56,14 +56,31 @@ class HolidayCalendar
             return collect();
         }
 
+        // Held for the request (the class is scoped); Holiday saves clear it.
+        return $this->loaded[$from->toDateString().'|'.$to->toDateString()] ??= $this->load($from, $to);
+    }
+
+    /** @var array<string, Collection<int, Holiday>> */
+    private array $loaded = [];
+
+    public function forget(): void
+    {
+        $this->loaded = [];
+    }
+
+    /**
+     * @return Collection<int, Holiday>
+     */
+    private function load(Carbon $from, Carbon $to): Collection
+    {
         $dated = Holiday::query()->where('repeats_annually', false)
-            ->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->get();
+            ->whereBetween('date', [$from->toDateString(), $to->toDateString()])->get();
 
         $repeating = Holiday::query()->where('repeats_annually', true)->get();
 
         if ($repeating->isNotEmpty()) {
             $enteredThatYear = Holiday::query()->where('repeats_annually', false)
-                ->whereYear('date', '>=', $from->year)->whereYear('date', '<=', $to->year)
+                ->whereBetween('date', [$from->year.'-01-01', $to->year.'-12-31'])
                 ->whereIn('name', $repeating->pluck('name'))->get()
                 ->map(fn (Holiday $holiday) => $holiday->date->year.'|'.$holiday->name)->flip();
 

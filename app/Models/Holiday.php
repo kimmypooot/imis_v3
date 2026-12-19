@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\HolidayType;
 use App\Enums\UnitType;
+use App\Support\HR\Leave\HolidayCalendar;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 
@@ -34,6 +35,10 @@ class Holiday extends Model
                 $holiday->date = self::repeatingDate($holiday->date->format('m-d'));
             }
         });
+
+        $forget = fn () => app(HolidayCalendar::class)->forget();
+        static::saved($forget);
+        static::deleted($forget);
     }
 
     /**

@@ -1198,7 +1198,7 @@ class LeaveApplications
         $held = [];
         LeaveApplication::query()->holdingDays()
             ->where('employee_id', $employee->id)->where('leave_type_id', $type->id)
-            ->whereDate('date_from', '<=', $last->copy()->addDays(31))->whereDate('date_to', '>=', $first->copy()->subDays(31))
+            ->where('date_from', '<=', $last->copy()->addDays(31)->toDateString())->where('date_to', '>=', $first->copy()->subDays(31)->toDateString())
             ->when($ignore, fn ($query) => $query->whereKeyNot($ignore->id))->get()
             ->each(function (LeaveApplication $other) use (&$held, $type, $employee) {
                 foreach ($other->coveredDates() as $date) {
@@ -1250,7 +1250,7 @@ class LeaveApplications
         $wanted = array_flip($dates);
 
         return LeaveApplication::query()->holdingDays()->where('employee_id', $employee->id)
-            ->whereDate('date_from', '<=', end($dates))->whereDate('date_to', '>=', $dates[0])
+            ->where('date_from', '<=', end($dates))->where('date_to', '>=', $dates[0])
             ->when($ignore, fn ($query) => $query->whereKeyNot($ignore->id))->get()
             ->first(fn (LeaveApplication $other) => array_intersect_key(array_flip($other->coveredDates()), $wanted) !== [])
             ?->reference_number;

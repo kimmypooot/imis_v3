@@ -31,7 +31,7 @@ class WorkArrangementCalendar
         $first = $from->copy()->startOfWeek();
         $last = $to->copy()->startOfWeek();
 
-        $fridays = (new HolidayCalendar)->everywhere($first, $last->copy()->addDays(4))
+        $fridays = app(HolidayCalendar::class)->everywhere($first, $last->copy()->addDays(4))
             ->filter(fn (Holiday $holiday) => $holiday->type->isDayOff() && $holiday->date->isFriday())
             ->keyBy(fn (Holiday $holiday) => $holiday->date->toDateString());
         $set = WorkArrangementWeek::query()->whereBetween('week_start', [$first->toDateString(), $last->toDateString()])->get()
@@ -86,7 +86,7 @@ class WorkArrangementCalendar
         $from = Carbon::create($year, 1, 1)->startOfDay();
         $to = Carbon::create($year, 12, 31)->startOfDay();
         $weeks = $this->weeks($from, $to);
-        $holidays = (new HolidayCalendar)->everywhere($from->copy()->startOfWeek(), $to->copy()->endOfWeek())
+        $holidays = app(HolidayCalendar::class)->everywhere($from->copy()->startOfWeek(), $to->copy()->endOfWeek())
             ->filter(fn (Holiday $holiday) => $holiday->type->isDayOff())
             ->keyBy(fn (Holiday $holiday) => $holiday->date->toDateString());
 

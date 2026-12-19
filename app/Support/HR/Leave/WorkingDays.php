@@ -102,7 +102,7 @@ class WorkingDays
     {
         $unitId = $employee?->user?->organizational_unit_id;
 
-        return (new HolidayCalendar)->between($from, $to, $unitId ? (int) $unitId : null, $employee !== null)
+        return app(HolidayCalendar::class)->between($from, $to, $unitId ? (int) $unitId : null, $employee !== null)
             ->filter(fn (Holiday $holiday) => $holiday->type->isDayOff())
             ->mapWithKeys(fn (Holiday $holiday) => [$holiday->date->toDateString() => true])
             ->all();

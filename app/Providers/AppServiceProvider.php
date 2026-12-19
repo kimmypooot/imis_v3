@@ -50,6 +50,8 @@ use App\Models\User;
 use App\Policies\HubLinkSyncPolicy;
 use App\Policies\PdsLearningDevelopmentPolicy;
 use App\Support\Audit\AuthenticationAuditSubscriber;
+use App\Support\HR\Leave\HolidayCalendar;
+use App\Support\HR\OfficeHeads;
 use App\Support\Legacy\LegacyBridge;
 use App\Support\Mail\EmailTemplates;
 use App\Support\Security\PasskeySignIn;
@@ -114,6 +116,10 @@ class AppServiceProvider extends ServiceProvider
     {
         // Settings read once per request or queued job (see SettingsSnapshot).
         $this->app->scoped(SettingsSnapshot::class);
+
+        // Holidays and office heads are read by several parts of one page; read them once.
+        $this->app->scoped(HolidayCalendar::class);
+        $this->app->scoped(OfficeHeads::class);
 
         // One instance, so its query listener is added once rather than per request.
         $this->app->singleton(RecordSlowRequests::class);

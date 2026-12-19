@@ -16,8 +16,10 @@ use App\Support\Executive\Sources\PayrollSource;
 use App\Support\Executive\Sources\PortalUsageSource;
 use App\Support\Executive\Sources\SystemFeedSource;
 use App\Support\Settings\Settings;
+use Illuminate\Http\Client\Pool;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -85,8 +87,32 @@ class MetricCollector
     public function collect(): array
     {
         $targets = ExecutiveTarget::query()->get()->keyBy('metric');
+        $sources = $this->sources();
 
-        return array_map(fn (MetricSource $source) => $this->collectSource($source, $targets), $this->sources());
+        $this->askSystemsTogether($sources);
+
+        return array_map(fn (MetricSource $source) => $this->collectSource($source, $targets), $sources);
+    }
+
+    /**
+     * Asks every connected system at once, so a few slow or down systems
+     * cost one timeout, not one each (a web request stops at 30 seconds).
+     *
+     * @param  array<int, MetricSource>  $sources
+     */
+    private function askSystemsTogether(array $sources): void
+    {
+        $systems = array_values(array_filter($sources, fn (MetricSource $source) => $source instanceof SystemFeedSource && $source->hasFeedKey()));
+
+        if ($systems === []) {
+            return;
+        }
+
+        $answers = Http::pool(fn (Pool $pool) => array_map(fn (SystemFeedSource $system) => $system->queue($pool), $systems));
+
+        foreach ($systems as $system) {
+            $system->prefetched = $answers[$system->key()] ?? null;
+        }
     }
 
     /**

@@ -70,7 +70,7 @@ class DailyTimeRecord
         $ids = $employees->pluck('id')->unique()->values()->all();
 
         $punches = $this->punches->byDayForMany($employees, $from, $to);
-        $allHolidays = (new HolidayCalendar)->between($from, $to);
+        $allHolidays = app(HolidayCalendar::class)->between($from, $to);
         $scoped = $allHolidays->contains(fn (Holiday $holiday) => ! empty($holiday->offices));
 
         if ($scoped && method_exists($employees, 'loadMissing')) {

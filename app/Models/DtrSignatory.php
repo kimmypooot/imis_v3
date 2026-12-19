@@ -45,8 +45,8 @@ class DtrSignatory extends Model
     {
         return self::query()
             ->where('employee_id', $employeeId)
-            ->whereDate('period_from', $from->toDateString())
-            ->whereDate('period_to', $to->toDateString())
+            ->where('period_from', $from->toDateString())
+            ->where('period_to', $to->toDateString())
             ->first();
     }
 }
