@@ -27,7 +27,7 @@ class SaveAgencyRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'organizational_unit_id' => ['nullable', 'integer', 'exists:organizational_units,id'],
+            'organizational_unit_id' => ['nullable', 'integer', Rule::exists('organizational_units', 'id')->where('plantilla_only', false)],
             'sector' => ['required', new Enum(AgencySector::class)],
             'name' => ['required', 'string', 'max:255', Rule::unique('agencies', 'name')->ignore($this->route('agency'))],
             'contact_no' => ['nullable', 'string', 'max:255'],

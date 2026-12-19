@@ -84,6 +84,15 @@ class AgencyDirectoryTest extends TestCase
         $this->assertDatabaseCount('agency_contacts', 0);
     }
 
+    public function test_an_agency_cannot_be_filed_under_a_plantilla_only_office(): void
+    {
+        $plantillaOnly = OrganizationalUnit::factory()->create(['unit_type' => UnitType::FieldOffice, 'plantilla_only' => true]);
+
+        $this->actingAs($this->userWith(PermissionName::AgencyDirectoryManage))
+            ->post('/agencies', $this->payload(['organizational_unit_id' => $plantillaOnly->id]))
+            ->assertSessionHasErrors('organizational_unit_id');
+    }
+
     public function test_viewer_sees_the_portal_list_but_cannot_change(): void
     {
         $user = $this->userWith(PermissionName::AgencyDirectoryView);

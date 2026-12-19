@@ -42,6 +42,7 @@ class AgencyController extends Controller
             'agencies' => Agency::query()->with('contacts', 'organizationalUnit:id,name,short_name')->orderBy('name')->get(),
             'fieldOffices' => OrganizationalUnit::query()
                 ->whereIn('unit_type', [UnitType::FieldOffice->value, UnitType::SatelliteOffice->value])
+                ->where('plantilla_only', false)
                 ->orderBy('name')->get(['id', 'name', 'short_name']),
             'sectors' => AgencySector::options(),
             'statusOptions' => Status::options(),
