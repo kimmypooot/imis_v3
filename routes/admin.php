@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\ActivityLogController;
 use App\Http\Controllers\Admin\AgeAndServiceController;
+use App\Http\Controllers\Admin\AgencyController;
 use App\Http\Controllers\Admin\AnnouncementController as AdminAnnouncementController;
 use App\Http\Controllers\Admin\ApiTokenController;
 use App\Http\Controllers\Admin\ApplicationAccessController;
@@ -285,6 +286,14 @@ Route::middleware('auth')->group(function () {
             ->name('admin.applications.access.destroy');
         Route::put('users/{user}/system-access', [UserSystemAccessController::class, 'update'])
             ->name('users.system-access.update');
+    });
+
+    Route::get('admin/agencies', [AgencyController::class, 'index'])
+        ->middleware('permission:agency_directory.manage')->name('admin.agencies.index');
+    Route::middleware('permission:agency_directory.manage')->group(function () {
+        Route::post('admin/agencies', [AgencyController::class, 'store'])->name('admin.agencies.store');
+        Route::put('admin/agencies/{agency}', [AgencyController::class, 'update'])->name('admin.agencies.update');
+        Route::delete('admin/agencies/{agency}', [AgencyController::class, 'destroy'])->name('admin.agencies.destroy');
     });
 
     Route::middleware('permission:committees.view')->group(function () {

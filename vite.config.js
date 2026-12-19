@@ -49,6 +49,11 @@ export default defineConfig(({ mode }) => {
             // looking up csc-ui's own dependencies (e.g. @vuepic/vue-datepicker).
             preserveSymlinks: true,
         },
+        optimizeDeps: {
+            // Served from source like the rest of the app. Pre-bundled, a second copy of
+            // its modules (useDialog's state) loads, so confirm() never reaches DialogHost.
+            exclude: ['@cscro8/ui'],
+        },
         server: {
             fs: {
                 // Serve the linked kit's files in development.

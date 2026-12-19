@@ -305,6 +305,10 @@ enum AuditEvent: string
     case CommitteeMemberUpdated = 'committee.member_updated';
     case CommitteeMemberStatusChanged = 'committee.member_status_changed';
 
+    case AgencySaved = 'agency.saved';
+    case AgencyDeleted = 'agency.deleted';
+    case AgenciesImported = 'agency.imported';
+
     case AnnouncementCreated = 'announcement.created';
     case AnnouncementUpdated = 'announcement.updated';
     case AnnouncementPublished = 'announcement.published';

@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Enums\RoleName;
 use App\Http\Middleware\RecordSlowRequests;
 use App\Models\Activity;
+use App\Models\Agency;
 use App\Models\Announcement;
 use App\Models\Application;
 use App\Models\ApprovalDelegation;
@@ -88,7 +89,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public const ADMIN_ACCESS_PERMISSIONS = [
         'roles.view', 'permissions.view', 'users.view', 'organizational_units.view',
-        'applications.view', 'committees.view', 'announcements.view',
+        'applications.view', 'committees.view', 'agency_directory.manage', 'announcements.view',
         'audit_logs.view', 'settings.view', 'changelogs.view',
         'applications.manage_access', 'sessions.view', 'backups.create', 'api_tokens.manage',
     ];
@@ -186,6 +187,7 @@ class AppServiceProvider extends ServiceProvider
             'role' => Role::class,
             'organizational_unit' => OrganizationalUnit::class,
             'application' => Application::class,
+            'agency' => Agency::class,
             'committee' => Committee::class,
             'committee_member' => CommitteeMember::class,
             'announcement' => Announcement::class,

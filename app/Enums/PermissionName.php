@@ -54,6 +54,9 @@ enum PermissionName: string
     case CommitteesUpdate = 'committees.update';
     case CommitteesArchive = 'committees.archive';
 
+    case AgencyDirectoryView = 'agency_directory.view';
+    case AgencyDirectoryManage = 'agency_directory.manage';
+
     case AnnouncementsView = 'announcements.view';
     case AnnouncementsCreate = 'announcements.create';
     case AnnouncementsUpdate = 'announcements.update';

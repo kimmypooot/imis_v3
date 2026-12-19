@@ -37,6 +37,12 @@ enum UnitType: string
         };
     }
 
+    /** A field or satellite office (the offices that serve agencies). */
+    public function isOffice(): bool
+    {
+        return $this === self::FieldOffice || $this === self::SatelliteOffice;
+    }
+
     /**
      * @return array<int, array{value: string, label: string}>
      */

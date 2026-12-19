@@ -24,3 +24,9 @@ select.filter-control {
     min-width: 0;
     max-width: 100%;
 }
+
+/* Keep the page scrollbar's space reserved, so opening a modal (which locks
+   page scrolling) doesn't shift and re-wrap everything behind it. */
+html {
+    scrollbar-gutter: stable;
+}

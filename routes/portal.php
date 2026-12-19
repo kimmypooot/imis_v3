@@ -8,6 +8,7 @@ use App\Http\Controllers\Account\SessionController as AccountSessionController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\ActivityManageController;
 use App\Http\Controllers\ActivitySheetController;
+use App\Http\Controllers\Admin\AgencyController;
 use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\ApplicationController;
 use App\Http\Controllers\ApplicationLaunchController;
@@ -261,6 +262,14 @@ Route::middleware('auth')->group(function () {
 
     Route::get('organizational-units', [OrganizationalUnitController::class, 'index'])->name('organizational-units.index');
     Route::get('organizational-units/{organizationalUnit}', [OrganizationalUnitController::class, 'show'])->name('organizational-units.show');
+
+    // Agency Directory: read-only for staff (kept in Admin → Portal Content).
+    Route::get('agencies', [AgencyController::class, 'directory'])
+        ->middleware('permission:agency_directory.view,agency_directory.manage')->name('agencies.index');
+    Route::middleware('permission:agency_directory.view,agency_directory.manage')->group(function () {
+        Route::post('agencies', [AgencyController::class, 'store'])->name('agencies.store');
+        Route::put('agencies/{agency}', [AgencyController::class, 'update'])->name('agencies.update');
+    });
 
     // Calendar of Activities: every staff account sees it; offices' posters
     // keep their own office's activities, PALD any office's (ActivityPolicy).
