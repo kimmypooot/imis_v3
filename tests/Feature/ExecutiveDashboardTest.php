@@ -23,6 +23,7 @@ use Database\Seeders\HrRoleSeeder;
 use Database\Seeders\LeaveTypeSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -172,6 +173,23 @@ class ExecutiveDashboardTest extends TestCase
         $this->assertEquals(6, $figure('leave', 'leave.longest_wait')['value']);
         $this->assertSame(50, $figure('payroll', 'payroll.progress')['value']);
         $this->assertSame(0.0, (float) $figure('attendance', 'attendance.absences')['value']);
+    }
+
+    public function test_systems_are_asked_together_and_one_being_down_does_not_stop_the_others(): void
+    {
+        $up = $this->connectedSystem();
+        $down = Application::factory()->create(['name' => 'ETTS']);
+        $down->forceFill(['feed_url' => 'https://etts.test/api/imis/summary', 'feed_key' => 'another-key'])->save();
+
+        Http::fake([
+            'proctad.test/*' => Http::response($this->feed([['key' => 'a.b', 'label' => 'A', 'value' => 3]])),
+            'etts.test/*' => Http::failedConnection(),
+        ]);
+
+        app(MetricCollector::class)->collect();
+
+        $this->assertSame('ok', ExecutiveSnapshot::query()->where('source', "system:{$up->id}")->sole()->status);
+        $this->assertSame('failed', ExecutiveSnapshot::query()->where('source', "system:{$down->id}")->sole()->status);
     }
 
     public function test_the_collect_command_runs_every_source(): void
