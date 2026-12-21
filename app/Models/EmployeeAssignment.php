@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AssignmentKind;
 use App\Enums\HeadCapacity;
+use App\Support\HR\OfficeHeads;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
@@ -51,6 +52,13 @@ class EmployeeAssignment extends Model
     public function handovers(): HasMany
     {
         return $this->hasMany(SupervisorHandover::class, 'assignment_id');
+    }
+
+    protected static function booted(): void
+    {
+        $forget = fn () => app(OfficeHeads::class)->forget();
+        static::saved($forget);
+        static::deleted($forget);
     }
 
     /**

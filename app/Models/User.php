@@ -7,6 +7,7 @@ use App\Enums\RoleName;
 use App\Enums\RoleStatus;
 use App\Enums\UserStatus;
 use App\Support\Activities\OfficePermissions;
+use App\Support\HR\OfficeHeads;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -91,6 +92,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
      */
     protected static function booted(): void
     {
+        static::saved(fn () => app(OfficeHeads::class)->forget());
+
         static::saving(function (User $user) {
             if ($user->first_name !== null && $user->isDirty(['honorific', 'first_name', 'middle_name', 'last_name', 'name_extension'])) {
                 $user->name = self::composeName($user->first_name, $user->middle_name, $user->last_name, $user->name_extension, $user->honorific);

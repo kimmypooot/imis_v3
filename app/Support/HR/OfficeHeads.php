@@ -36,6 +36,12 @@ class OfficeHeads
     /** @var ?array<int, array{user: User, capacity: ?HeadCapacity}> */
     private ?array $regularHeads = null;
 
+    /** Drops what was read: a designation, position or status changed (see EmployeeAssignment). */
+    public function forget(): void
+    {
+        $this->heads = $this->regularHeads = null;
+    }
+
     /**
      * @return array<int, array{user: User, capacity: ?HeadCapacity}> keyed by office id; `capacity` is null for the regular head
      */
