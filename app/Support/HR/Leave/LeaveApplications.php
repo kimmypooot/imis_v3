@@ -626,9 +626,6 @@ class LeaveApplications
             'action' => ['required', Rule::in(array_map(fn (LeaveStepAction $action) => $action->value, LeaveStepAction::forRole($step->role)))],
             'remarks' => ['nullable', 'string', 'max:1000'],
             'days_with_pay' => ['nullable', 'numeric', 'min:0', 'max:999'],
-            // Optional e-signature: ticked, it needs the account password (as when signing the PDS).
-            'sign' => ['nullable', 'boolean'],
-            'password' => ['required_if_accepted:sign', 'nullable', 'current_password'],
         ];
     }
 
@@ -1398,14 +1395,7 @@ class LeaveApplications
         if ($overlap = $this->overlapping($employee, $covered, $ignore)) {
             $issues[$start] = "Those dates overlap application {$overlap}.";
         }
-        $attached = ($input['attachment'] ?? null) instanceof UploadedFile || $ignore?->attachment_path;
-        if ($type->medical_certificate_after_days !== null && $days > $type->medical_certificate_after_days && ! $attached) {
-            $issues['attachment'] = "Attach a medical certificate: {$type->name} over {$type->medical_certificate_after_days} days needs one.";
-        } elseif ($type->medical_certificate_if_advance && $from->gt(today()) && ! $attached) {
-            $issues['attachment'] = "Attach a medical certificate: {$type->name} filed in advance needs one.";
-        } elseif ($needs['attachment'] && ! $attached) {
-            $issues['attachment'] = 'Attach '.($type->supporting_documents ? lcfirst(rtrim($type->supporting_documents, '.')) : 'the supporting document').'.';
-        }
+        // The supporting document (medical certificate and the like) is optional: HRD checks the paper.
         if ($needs['clearance'] && ! ($input['clearance'] ?? null) instanceof UploadedFile && ! $ignore?->clearance_path) {
             $issues['clearance'] = 'Leave of '.self::CLEARANCE_CALENDAR_DAYS.' calendar days or more needs a clearance from money, property and work accountabilities (CSC MC No. 2, s. 1985).';
         }

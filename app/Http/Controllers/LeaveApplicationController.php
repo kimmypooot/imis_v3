@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AuditEvent;
-use App\Enums\LeaveApplicationStatus;
 use App\Enums\LeaveStepAction;
 use App\Models\LeaveApplication;
 use App\Models\User;
@@ -45,7 +44,6 @@ class LeaveApplicationController extends Controller
             'canRequestCancellation' => $viewer->can('requestCancellation', $application),
             // HRD, Head of Agency (Director IV), or their OIC can recall an approved leave.
             'canRecall' => $viewer->can('recall', $application),
-            'hasSignature' => $viewer->signature_path !== null,
             // The step waiting for this viewer, with what they may do.
             'action' => $authority['can'] ? [
                 'step_id' => $step->id,

@@ -108,8 +108,8 @@ class LeaveApplicationTest extends TestCase
         $this->actingAs($user)->post('/my/leave/applications', ['leave_type_id' => $this->type('PL')->id, 'date_from' => '2026-06-15', 'date_to' => '2026-06-16'])->assertSessionHasErrors('leave_type_id');
         // Maternity leave isn't by the half day.
         $this->actingAs($user)->post('/my/leave/applications', ['leave_type_id' => $this->type('ML')->id, 'date_from' => '2026-06-15', 'date_to' => '2026-06-15', 'is_half_day' => true, 'half_day_period' => 'AM'])->assertSessionHasErrors('is_half_day');
-        // Sick leave over 5 days needs a medical certificate.
-        $this->actingAs($user)->post('/my/leave/applications', ['leave_type_id' => $this->type('SL')->id, 'date_from' => '2026-05-18', 'date_to' => '2026-05-26', 'detail' => 'out_patient', 'detail_text' => 'Flu'])->assertSessionHasErrors('attachment');
+        // Sick leave over 5 days can be filed without a medical certificate: the document is optional.
+        $this->actingAs($user)->post('/my/leave/applications', ['leave_type_id' => $this->type('SL')->id, 'date_from' => '2026-05-18', 'date_to' => '2026-05-26', 'detail' => 'out_patient', 'detail_text' => 'Flu'])->assertSessionHasNoErrors('attachment');
 
         // Overlaps and pending credits.
         $this->actingAs($user)->post('/my/leave/applications', $this->vacation())->assertSessionHasNoErrors();
@@ -120,7 +120,7 @@ class LeaveApplicationTest extends TestCase
         // No supervisor: standard leave can't be filed.
         $this->employee->forceFill(['immediate_supervisor_id' => null])->save();
         $this->actingAs($user->fresh())->post('/my/leave/applications', $this->vacation(['date_from' => '2026-07-20', 'date_to' => '2026-07-20']))->assertSessionHasErrors('leave_type_id');
-        $this->assertSame(1, LeaveApplication::query()->count());
+        $this->assertSame(2, LeaveApplication::query()->count());
     }
 
     public function test_the_full_chain_approves_and_deducts_the_credits(): void
@@ -150,24 +150,16 @@ class LeaveApplicationTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['event' => 'leave_application.acted', 'target_id' => $application->id]);
     }
 
-    public function test_the_applicant_may_sign_when_filing_but_need_not(): void
+    public function test_filing_is_never_signed_electronically(): void
     {
         $this->credit('VL', 10);
 
-        // Unsigned: filed as before.
-        $this->actingAs($this->employee->user)->post('/my/leave/applications', $this->vacation())->assertSessionHasNoErrors();
-        $this->assertNull(LeaveApplication::query()->latest('id')->first()->signed_at);
+        // COA wants a wet signature: a posted "sign" is ignored, so nothing is signed.
+        $this->actingAs($this->employee->user)->post('/my/leave/applications', $this->vacation(['sign' => true, 'password' => 'password']))->assertSessionHasNoErrors();
 
-        // Signing with the wrong password files nothing.
-        $before = LeaveApplication::query()->count();
-        $this->actingAs($this->employee->user)->post('/my/leave/applications', $this->vacation(['date_from' => '2026-06-22', 'date_to' => '2026-06-22', 'sign' => true, 'password' => 'wrong']))->assertSessionHasErrors('password');
-        $this->assertSame($before, LeaveApplication::query()->count());
-
-        // The right password signs it, with the time and IP.
-        $this->actingAs($this->employee->user)->post('/my/leave/applications', $this->vacation(['date_from' => '2026-06-23', 'date_to' => '2026-06-23', 'sign' => true, 'password' => 'password']))->assertSessionHasNoErrors();
-        $signed = LeaveApplication::query()->latest('id')->first();
-        $this->assertNotNull($signed->signed_at);
-        $this->assertNotNull($signed->signed_ip);
+        $filed = LeaveApplication::query()->latest('id')->first();
+        $this->assertNull($filed->signed_at);
+        $this->assertNull($filed->signed_ip);
     }
 
     public function test_a_saved_signature_is_cleaned_private_and_replaceable(): void
@@ -198,84 +190,42 @@ class LeaveApplicationTest extends TestCase
         $this->assertNull($user->fresh()->signature_path);
     }
 
-    public function test_signing_keeps_a_copy_of_the_signature_for_the_form(): void
-    {
-        Storage::fake('local');
-        $this->credit('VL', 10);
-        $user = $this->employee->user;
-        $this->actingAs($user)->post('/my/signature', ['signature' => $this->drawnSignature()]);
-
-        $this->actingAs($user)->post('/my/leave/applications', $this->vacation(['sign' => true, 'password' => 'password']))->assertSessionHasNoErrors();
-        $application = LeaveApplication::query()->latest('id')->firstOrFail();
-        $copy = $application->signature_path;
-        $this->assertNotNull($copy);
-        $this->assertNotSame($user->fresh()->signature_path, $copy);
-
-        // Changing the saved signature later leaves the signed copy alone.
-        $this->actingAs($user)->post('/my/signature', ['signature' => $this->drawnSignature()]);
-        Storage::disk('local')->assertExists($copy);
-
-        // The printed form points at it; the applicant and those on the chain can fetch it, others can't.
-        $form = app(LeaveForm::class)->present($application, $user);
-        $this->assertSame("/leave/applications/{$application->id}/signature/applicant", $form['applicant_signature']);
-        $this->actingAs($user)->get($form['applicant_signature'])->assertOk()->assertHeader('Content-Type', 'image/png');
-        $this->actingAs($this->supervisor)->get($form['applicant_signature'])->assertOk();
-        $this->actingAs(User::factory()->create())->get($form['applicant_signature'])->assertForbidden();
-
-        // Unsigned filings carry no image.
-        $unsigned = $this->file($this->employee, $this->vacation(['date_from' => '2026-06-29', 'date_to' => '2026-06-29']));
-        $this->assertNull(app(LeaveForm::class)->present($unsigned, $user)['applicant_signature']);
-    }
-
-    public function test_notifications_mention_signatures_and_carry_the_heads_note(): void
+    public function test_notifications_carry_the_heads_note(): void
     {
         Notification::fake();
         $this->credit('VL', 10);
 
-        // The applicant signs: the supervisor is told.
-        $application = $this->file($this->employee, $this->vacation(['sign' => true, 'password' => 'password']));
-        Notification::assertSentTo($this->supervisor, LeaveApplicationUpdate::class,
-            fn ($notification) => str_contains($notification->toArray($this->supervisor)['message'], 'Signed electronically by the applicant'));
-
+        $application = $this->file($this->employee, $this->vacation());
         $this->act($this->supervisor, $application, 'recommended');
         $this->act($this->hr, $application, 'certified');
 
-        // The Head signs and leaves a note: the employee gets both.
+        // The Head leaves a note: the employee gets it, and nothing says it was signed electronically.
         $step = $application->fresh()->pendingStep();
-        $this->actingAs($this->head)->post("/leave/approvals/steps/{$step->id}", ['action' => 'approved', 'remarks' => 'Enjoy your vacation.', 'sign' => true, 'password' => 'password'])
+        $this->actingAs($this->head)->post("/leave/approvals/steps/{$step->id}", ['action' => 'approved', 'remarks' => 'Enjoy your vacation.'])
             ->assertSessionHasNoErrors();
         Notification::assertSentTo($this->employee->user, LeaveApplicationUpdate::class, function ($notification) {
             $message = $notification->toArray($this->employee->user)['message'];
 
             return str_contains($message, 'was approved')
                 && str_contains($message, 'Note from the Head: Enjoy your vacation.')
-                && str_contains($message, 'Signed electronically by '.$this->head->name);
+                && ! str_contains($message, 'Signed electronically');
         });
     }
 
-    public function test_signing_an_approval_step_is_optional_and_needs_the_password(): void
+    public function test_an_approval_step_is_never_signed_electronically(): void
     {
         $this->credit('VL', 10);
         $application = $this->file();
         $stepId = $application->fresh()->pendingStep()->id;
 
-        // Unsigned works as before.
-        $this->act($this->supervisor, $application, 'recommended')->assertSessionHasNoErrors();
-        $this->assertNull(LeaveApplicationStep::query()->find($stepId)->signed_at);
-
-        // Signing with the wrong password is refused and nothing is recorded.
-        $hrStep = $application->fresh()->pendingStep();
-        $hr = $this->userWith(['leave.certify']);
-        $this->actingAs($hr)->post("/leave/approvals/steps/{$hrStep->id}", ['action' => 'certified', 'sign' => true, 'password' => 'wrong'])
-            ->assertSessionHasErrors('password');
-        $this->assertNull($hrStep->fresh()->signed_at);
-        $this->assertSame('pending', $hrStep->fresh()->action->value);
-
-        // The right password records the signature, with the time and IP.
-        $this->actingAs($hr)->post("/leave/approvals/steps/{$hrStep->id}", ['action' => 'certified', 'sign' => true, 'password' => 'password'])
+        // COA wants a wet signature: a posted "sign" is ignored.
+        $this->actingAs($this->supervisor)->post("/leave/approvals/steps/{$stepId}", ['action' => 'recommended', 'sign' => true, 'password' => 'password'])
             ->assertSessionHasNoErrors();
-        $this->assertNotNull($hrStep->fresh()->signed_at);
-        $this->assertNotNull($hrStep->fresh()->signed_ip);
+
+        $step = LeaveApplicationStep::query()->find($stepId);
+        $this->assertSame('recommended', $step->action->value);
+        $this->assertNull($step->signed_at);
+        $this->assertNull($step->signed_ip);
     }
 
     public function test_only_the_waiting_actor_can_act_and_never_on_their_own(): void
@@ -660,9 +610,9 @@ class LeaveApplicationTest extends TestCase
         // A fresh user each time, so changes to the employee record are seen.
         $apply = fn (string $query) => $this->actingAs($this->employee->user()->first())->get("/my/leave/apply?{$query}");
 
-        // Sick leave filed in advance needs a medical certificate.
+        // Sick leave filed in advance no longer blocks on a medical certificate.
         $apply('leave_type_id='.$this->type('SL')->id.'&date_from=2026-06-15&date_to=2026-06-15&detail=out_patient&detail_text=Surgery')
-            ->assertInertia(fn (Assert $page) => $page->where('preview.issues.attachment', 'Attach a medical certificate: Sick Leave filed in advance needs one.'));
+            ->assertInertia(fn (Assert $page) => $page->missing('preview.issues.attachment'));
 
         // Special Privilege Leave is filed a week ahead.
         $this->credit('SPL', 3);
@@ -697,8 +647,6 @@ class LeaveApplicationTest extends TestCase
             'employment_status' => EmploymentStatus::Permanent, 'original_appointment_date' => '2020-01-02', 'immediate_supervisor_id' => $this->supervisor->id,
         ]);
         $paternity = ['leave_type_id' => $this->type('PL')->id, 'date_from' => '2026-06-15', 'date_to' => '2026-06-15'];
-
-        $this->actingAs($father->user)->post('/my/leave/applications', $paternity)->assertSessionHasErrors('attachment');
 
         foreach (['2026-06-15', '2026-07-15', '2026-08-14', '2026-09-15'] as $day) {
             // The leave must end within 60 days after the delivery.

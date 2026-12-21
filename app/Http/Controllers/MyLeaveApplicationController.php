@@ -88,7 +88,6 @@ class MyLeaveApplicationController extends Controller
             'familyVisit' => $credits->familyVisit($employee),
             'supervisor' => app(Supervisors::class)->for($employee)['name'],
             // Whether a saved signature image will go on the form when they sign.
-            'hasSignature' => $request->user()->signature_path !== null,
             'resubmitting' => $returned ? [
                 ...$applications->present($returned),
                 'returned_remarks' => $returned->steps()->where('action', 'returned')->latest('acted_at')->value('remarks'),
@@ -169,15 +168,8 @@ class MyLeaveApplicationController extends Controller
      */
     private function validated(Request $request, LeaveApplications $applications): array
     {
-        $data = $request->validate([
-            ...$applications->rules(),
-            // Optional e-signature: ticked, it needs the account password (as when signing the PDS).
-            'sign' => ['nullable', 'boolean'],
-            'password' => ['required_if_accepted:sign', 'nullable', 'current_password'],
-        ], ['password.current_password' => 'That password is incorrect.'], LeaveApplications::attributes());
-        $signed = (bool) ($data['sign'] ?? false);
-
-        return [...$data, 'signed' => $signed, 'signed_ip' => $signed ? $request->ip() : null];
+        // No e-signature: COA requires a wet signature on the printed CS Form No. 6.
+        return $request->validate($applications->rules(), [], LeaveApplications::attributes());
     }
 
     private function employee(Request $request): Employee

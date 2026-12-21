@@ -13,7 +13,6 @@ import TextInput from '@cscro8/ui/Components/Forms/TextInput.vue';
 import Textarea from '@cscro8/ui/Components/Forms/Textarea.vue';
 import InputError from '@cscro8/ui/Components/Forms/InputError.vue';
 import HelperText from '@cscro8/ui/Components/Forms/HelperText.vue';
-import PasswordInput from '@cscro8/ui/Components/Forms/PasswordInput.vue';
 import { useUnsavedChanges } from '@cscro8/ui/Composables/useUnsavedChanges.js';
 import ErrorSummary from '@cscro8/ui/Components/Feedback/ErrorSummary.vue';
 
@@ -34,7 +33,6 @@ const props = defineProps({
     allowances: { type: Array, default: () => [] },
     familyVisit: { type: Object, default: null },
     supervisor: { type: String, default: null },
-    hasSignature: { type: Boolean, default: false },
     resubmitting: { type: Object, default: null },
     // A day to file for, e.g. from an absence on the DTR.
     prefill: { type: Object, default: null },
@@ -65,9 +63,6 @@ const form = useForm({
     late_reason: source.late_reason ?? '',
     event_date: source.event_date ?? '',
     clearance: null,
-    // Optional e-signature (item 6.C): ticked, it needs the account password.
-    sign: false,
-    password: '',
 });
 
 useUnsavedChanges(form, { message: "Your leave application hasn't been submitted. If you leave now, what you entered will be lost." });
@@ -143,11 +138,11 @@ const submit = () => {
     missingDates.value = chosen.value && (!form.dates.length || pickedDates.value.length < form.dates.length);
     if (missingDates.value) return;
 
-    const options = { preserveScroll: true, forceFormData: true, onFinish: () => form.reset('password') };
+    const options = { preserveScroll: true, forceFormData: true };
     const dates = (values) => (values.date_mode === 'chosen'
         ? { dates: values.dates.filter(Boolean), date_from: '', date_to: '' }
         : { dates: [] });
-    const data = ({ date_mode, day_count, ...values }) => ({ ...values, ...dates({ ...values, date_mode }), is_half_day: values.is_half_day ? 1 : 0, commutation_requested: values.commutation_requested ? 1 : 0, is_emergency: values.is_emergency && type.value?.allows_emergency_filing ? 1 : 0, sign: values.sign ? 1 : 0, ...(props.resubmitting ? { _method: 'put' } : {}) });
+    const data = ({ date_mode, day_count, ...values }) => ({ ...values, ...dates({ ...values, date_mode }), is_half_day: values.is_half_day ? 1 : 0, commutation_requested: values.commutation_requested ? 1 : 0, is_emergency: values.is_emergency && type.value?.allows_emergency_filing ? 1 : 0, ...(props.resubmitting ? { _method: 'put' } : {}) });
 
     form.transform(data).post(props.resubmitting ? `/my/leave/applications/${props.resubmitting.id}` : '/my/leave/applications', options);
 };
@@ -309,10 +304,9 @@ const field = 'mt-1 block w-full';
 
                 <div class="sm:col-span-2">
                     <label for="apply-attachment" class="block text-sm font-medium text-text">
-                        Supporting document
-                        <span v-if="type?.requires_attachment" class="text-danger-fg" aria-hidden="true">*</span>
+                        Supporting document <span class="font-normal text-text-muted">(optional)</span>
                         <template v-if="type?.medical_certificate_after_days !== null && type?.medical_certificate_after_days !== undefined">
-                            (a medical certificate is required over {{ type.medical_certificate_after_days }} days)
+                            <span class="font-normal text-text-muted">(a medical certificate is usually asked for over {{ type.medical_certificate_after_days }} days)</span>
                         </template>
                     </label>
                     <p v-if="resubmitting?.has_attachment" class="mt-1 text-sm text-text">Already attached: {{ resubmitting.attachment_name }}. Choose a file only to replace it.</p>
@@ -343,21 +337,6 @@ const field = 'mt-1 block w-full';
                     <InputError :message="form.errors.clearance || issues.clearance" />
                 </div>
 
-                <div class="rounded-md border border-border bg-surface-muted px-3 py-3 sm:col-span-2">
-                    <label class="flex items-start gap-2 text-sm font-medium text-text">
-                        <input v-model="form.sign" type="checkbox" class="mt-0.5 h-4 w-4 rounded-sm border-border-strong text-link focus:ring-2 focus:ring-focus-ring" />
-                        <span>Sign electronically <span class="font-normal text-text-muted">(optional)</span></span>
-                    </label>
-                    <template v-if="form.sign">
-                        <p v-if="hasSignature" class="mt-1 pl-6 text-xs text-success-fg">Your saved signature will be placed on the form.</p>
-                        <HelperText v-else class="pl-6">No saved signature yet. <a href="/my/employee-record" class="text-link hover:underline">Add one</a> to have it appear on the printed form.</HelperText>
-                    </template>
-                    <div v-if="form.sign" class="mt-3 max-w-sm">
-                        <PasswordInput id="apply-sign-password" v-model="form.password" label="Your IMIS password" autocomplete="current-password" required :invalid="!!form.errors.password" />
-                        <HelperText for="apply-sign-password">Re-entering your password is your electronic signature as applicant. It is recorded with the date and time.</HelperText>
-                        <InputError :message="form.errors.password" />
-                    </div>
-                </div>
             </form>
 
             <div class="mt-6 flex items-center justify-end gap-3">

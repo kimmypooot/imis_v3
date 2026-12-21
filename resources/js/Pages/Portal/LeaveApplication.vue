@@ -11,7 +11,6 @@ import Button from '@cscro8/ui/Components/UI/Button.vue';
 import Icon from '@cscro8/ui/Components/UI/Icon.vue';
 import Textarea from '@cscro8/ui/Components/Forms/Textarea.vue';
 import FileInput from '@cscro8/ui/Components/Forms/FileInput.vue';
-import PasswordInput from '@cscro8/ui/Components/Forms/PasswordInput.vue';
 import InputError from '@cscro8/ui/Components/Forms/InputError.vue';
 import HelperText from '@cscro8/ui/Components/Forms/HelperText.vue';
 import ApprovalTrail from '@cscro8/ui/Components/UI/ApprovalTrail.vue';
@@ -34,7 +33,6 @@ const props = defineProps({
     canUpdate: { type: Boolean, required: true },
     canRequestCancellation: { type: Boolean, default: false },
     canRecall: { type: Boolean, default: false },
-    hasSignature: { type: Boolean, default: false },
     action: { type: Object, default: null },
     trail: { type: Object, required: true },
 });
@@ -42,9 +40,9 @@ const props = defineProps({
 const rounds = computed(() => [...new Set(props.steps.map((step) => step.round))].sort((a, b) => b - a));
 const stepsOf = (round) => props.steps.filter((step) => step.round === round);
 
-const form = useForm({ action: props.action?.options[0]?.value ?? '', remarks: '', days_with_pay: '', sign: false, password: '' });
+const form = useForm({ action: props.action?.options[0]?.value ?? '', remarks: '', days_with_pay: '' });
 const chosen = computed(() => props.action?.options.find((option) => option.value === form.action) ?? null);
-const submit = () => form.post(`/leave/approvals/steps/${props.action.step_id}`, { preserveScroll: true, onFinish: () => form.reset('password') });
+const submit = () => form.post(`/leave/approvals/steps/${props.action.step_id}`, { preserveScroll: true, });
 
 const cancel = async () => {
     if (await confirm({ title: `Cancel ${props.application.reference_number}?`, text: 'It is withdrawn; you can file a new one.', tone: 'danger', confirmText: 'Cancel application' })) {
@@ -194,21 +192,6 @@ const days = (value) => Number(value ?? 0).toLocaleString(undefined, { maximumFr
                         <InputLabel for="act-remarks">Remarks{{ chosen?.needs_remarks ? '' : ' (optional)' }}</InputLabel>
                         <Textarea id="act-remarks" v-model="form.remarks" class="mt-1" :required="chosen?.needs_remarks" :invalid="!!form.errors.remarks" />
                         <InputError :message="form.errors.remarks" />
-                    </div>
-                    <div class="rounded-md border border-border bg-surface-muted px-3 py-3">
-                        <label class="flex items-start gap-2 text-sm font-medium text-text">
-                            <input v-model="form.sign" type="checkbox" class="mt-0.5 h-4 w-4 rounded-sm border-border-strong text-link focus:ring-2 focus:ring-focus-ring" />
-                            <span>Sign electronically <span class="font-normal text-text-muted">(optional)</span></span>
-                        </label>
-                        <template v-if="form.sign">
-                            <p v-if="hasSignature" class="mt-1 pl-6 text-xs text-success-fg">Your saved signature will be placed on the form.</p>
-                            <HelperText v-else class="pl-6">No saved signature yet. <a href="/my/employee-record" class="text-link hover:underline">Add one</a> to have it appear on the printed form.</HelperText>
-                        </template>
-                        <div v-if="form.sign" class="mt-3">
-                            <PasswordInput id="act-sign-password" v-model="form.password" label="Your IMIS password" autocomplete="current-password" required :invalid="!!form.errors.password" />
-                            <HelperText for="act-sign-password">Re-entering your password is your electronic signature. It is recorded with the date and time.</HelperText>
-                            <InputError :message="form.errors.password" />
-                        </div>
                     </div>
                     <div class="flex justify-end">
                         <Button type="submit" :variant="['disapproved', 'insufficient_credits', 'returned', 'not_recommended'].includes(form.action) ? 'danger' : 'success'" :loading="form.processing">
