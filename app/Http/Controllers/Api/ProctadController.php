@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\HeadCapacity;
+use App\Enums\UnitType;
 use App\Enums\UserStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\ApplicationAccess;
 use App\Models\OrganizationalUnit;
+use App\Support\HR\OfficeHeads;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -58,6 +61,44 @@ class ProctadController extends Controller
             'birthday' => $access->user->birthday?->toDateString(),
             'mobile' => $pds?->mobile_no ?: null,
         ]]);
+    }
+
+    /**
+     * Who signs PROCTAD's IDs and certificates: the head of each field and
+     * satellite office (an officer-in-charge or caretaker takes the regular
+     * head's place), and of the Office of the Regional Director. Names and
+     * positions only; signature images stay in IMIS.
+     */
+    public function signatories(OfficeHeads $heads): JsonResponse
+    {
+        $byOffice = $heads->all();
+
+        $data = OrganizationalUnit::query()
+            ->whereIn('unit_type', [UnitType::FieldOffice->value, UnitType::SatelliteOffice->value])
+            ->orWhere('code', 'ORD')
+            ->orderBy('code')
+            ->get()
+            ->filter(fn (OrganizationalUnit $unit) => isset($byOffice[$unit->id]))
+            ->map(function (OrganizationalUnit $unit) use ($byOffice) {
+                ['user' => $user, 'capacity' => $capacity] = $byOffice[$unit->id];
+                // The older title in brackets is too long for an ID card.
+                $position = trim((string) preg_replace('/\s*\([^)]*\)/', '', (string) $user->position));
+
+                if (in_array($capacity, [HeadCapacity::OfficerInCharge, HeadCapacity::Caretaker], true)) {
+                    $position = trim("{$position}, {$capacity->label()}", ', ');
+                }
+
+                return [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'position' => $position,
+                    'office_code' => $unit->code,
+                    'office_type' => $unit->unit_type->value,
+                ];
+            })
+            ->values();
+
+        return response()->json(['data' => $data]);
     }
 
     /**
