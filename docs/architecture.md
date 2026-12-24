@@ -2915,10 +2915,10 @@ mechanism signs people in to them (the earlier "no SSO" notes in Phases
   and only through IMIS: its `Auth\ImisSsoController` (`/sso`) takes
   `role_code` `admin` or `user` (the PSED application roles' `code`; their
   legacy launch URLs must be cleared), links by `users.imis_user_id`. It
-  started from the ERIS shell; Phase 1 (sign-in, sidebar and dashboard laid out
-  like the legacy sidebar, placeholders for every page) is done and no module
-  is ported yet — see its `docs/migration-plan.md`. Locally it runs on port
-  8090 (8080 is ETTS).
+  started from the ERIS shell; every page is ported (see its
+  `docs/migration-plan.md`). Live at `psed.cscro8.com`, with
+  `/api/imis/summary` as its Executive Dashboard feed. The legacy files
+  were moved into its `storage/app/legacy`, and `imis/psed` redirects to it. Locally it runs on port 8090 (8080 is ETTS).
 - **ROOMS** (`../new-rooms`, the "Regional Office Orders and Memoranda Management System"
   entry): the regional office's archive of issuances (Regional Office Orders
   and Memoranda, and policies on recruitment and promotion, AWA, attendance
