@@ -8,6 +8,7 @@ use App\Enums\RoleStatus;
 use App\Enums\UserStatus;
 use App\Support\Activities\OfficePermissions;
 use App\Support\HR\OfficeHeads;
+use App\Support\SystemAccess\TrainsRoleFollowsOffice;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -119,6 +120,13 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
                 if (! $user->isDirty('must_change_password')) {
                     $user->must_change_password = false;
                 }
+            }
+        });
+
+        // TRAINS scopes people by office, so their role there moves with them.
+        static::updated(function (User $user) {
+            if ($user->wasChanged('organizational_unit_id')) {
+                app(TrainsRoleFollowsOffice::class)->moved($user, $user->getOriginal('organizational_unit_id'));
             }
         });
 

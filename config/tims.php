@@ -15,4 +15,9 @@ return [
     // Resource Division, which runs the trainings.
     'regional_units' => ['ORD', 'HRD'],
 
+    // The TRAINS role someone who already has one takes when they move to
+    // another office (TrainsRoleFollowsOffice). A move anywhere else ends it.
+    'field_office_role' => 'field-office',
+    'regional_unit_roles' => ['ORD' => 'management', 'HRD' => 'admin'],
+
 ];

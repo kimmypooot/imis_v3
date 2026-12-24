@@ -41,29 +41,45 @@ class TimsController extends Controller
 
         $regional = (array) config('tims.regional_units');
 
-        $employees = User::query()
+        $people = User::query()
             ->where('status', UserStatus::Active)
             ->orderBy('last_name')->orderBy('first_name')
             ->get()
-            ->map(fn (User $user) => [$user, $this->officeOf($user->organizational_unit_id)])
+            ->map(fn (User $user) => [$user, $this->officeOf($user->organizational_unit_id)]);
+
+        $employees = $people
             ->filter(fn (array $pair) => $pair[1] !== null && (
                 in_array($pair[1]->unit_type, [UnitType::FieldOffice, UnitType::SatelliteOffice], true)
                 || ($pair[1]->unit_type === UnitType::RegionalSupportUnit && in_array($pair[1]->code, $regional, true))
             ))
-            ->map(fn (array $pair) => [
-                'id' => $pair[0]->id,
-                'fname' => (string) ($pair[0]->legacyFirstName() ?? $pair[0]->name),
-                'mname' => (string) $pair[0]->middle_name,
-                'lname' => (string) $pair[0]->last_name,
-                'email' => (string) $pair[0]->email,
-                'position' => (string) $pair[0]->position,
-                'office_name' => $pair[1]->name,
-                'office_code' => $pair[1]->code,
-                'office_type' => $pair[1]->unit_type->value,
-                'role_code' => $grants->get($pair[0]->id),
-            ]);
+            ->map(fn (array $pair) => $this->row($pair[0], $pair[1], $grants->get($pair[0]->id)));
 
-        return response()->json(['data' => $employees->values()]);
+        return response()->json([
+            'data' => $employees->values(),
+            // Everyone holding a TRAINS role, whatever their office: what TRAINS keeps its accounts in step with.
+            // Null, never empty, when TRAINS is not in the directory, so a renamed entry cannot read as "nobody".
+            'accounts' => $application === null ? null : $people
+                ->filter(fn (array $pair) => $grants->get($pair[0]->id) !== null)
+                ->map(fn (array $pair) => $this->row($pair[0], $pair[1], $grants->get($pair[0]->id)))
+                ->values(),
+        ]);
+    }
+
+    /** @return array<string, int|string|null> */
+    private function row(User $user, ?OrganizationalUnit $office, ?string $role): array
+    {
+        return [
+            'id' => $user->id,
+            'fname' => (string) ($user->legacyFirstName() ?? $user->name),
+            'mname' => (string) $user->middle_name,
+            'lname' => (string) $user->last_name,
+            'email' => (string) $user->email,
+            'position' => (string) $user->position,
+            'office_name' => $office?->name,
+            'office_code' => $office?->code,
+            'office_type' => $office?->unit_type->value,
+            'role_code' => $role,
+        ];
     }
 
     private function officeOf(?int $unitId): ?OrganizationalUnit

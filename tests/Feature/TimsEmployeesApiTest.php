@@ -51,14 +51,19 @@ class TimsEmployeesApiTest extends TestCase
         $place($satellite, ['last_name' => 'Bello']);
         $place($ord, ['last_name' => 'Cruz']);
         $hr = $place($hrdSection, ['last_name' => 'Diaz']);
-        $place($esd, ['last_name' => 'Esto']);                                              // another division
+        $esto = $place($esd, ['last_name' => 'Esto']);                                              // another division
         $place($fieldOffice, ['last_name' => 'Fuentes', 'status' => UserStatus::Inactive]); // inactive
 
         $tims = Application::factory()->create(['short_name' => 'TIMS']);
         $admin = ApplicationRole::factory()->for($tims)->create(['code' => 'admin']);
         ApplicationAccess::factory()->forRole($admin)->create(['user_id' => $hr->id]);
+        ApplicationAccess::factory()->forRole($admin)->create(['user_id' => $esto->id]);
 
-        $rows = collect($this->withToken('secret-token')->getJson('/api/v1/tims/employees')->assertOk()->json('data'));
+        $response = $this->withToken('secret-token')->getJson('/api/v1/tims/employees')->assertOk();
+        $rows = collect($response->json('data'));
+
+        // Everyone with a role, their office aside, so TRAINS can tell "elsewhere" from "removed".
+        $this->assertSame(['Diaz', 'Esto'], collect($response->json('accounts'))->pluck('lname')->all());
 
         $this->assertSame(['Abad', 'Bello', 'Cruz', 'Diaz'], $rows->pluck('lname')->all());
 
@@ -70,5 +75,10 @@ class TimsEmployeesApiTest extends TestCase
         // A section inside HRD belongs to HRD, and the grant comes through.
         $this->assertSame('HRD', $rows->firstWhere('id', $hr->id)['office_code']);
         $this->assertSame('admin', $rows->firstWhere('id', $hr->id)['role_code']);
+    }
+
+    public function test_an_unknown_application_is_not_reported_as_nobody_having_a_role(): void
+    {
+        $this->withToken('secret-token')->getJson('/api/v1/tims/employees')->assertOk()->assertJsonPath('accounts', null);
     }
 }
