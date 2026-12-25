@@ -82,6 +82,7 @@ Route::middleware([AuthenticateBmis::class, 'throttle:60,1'])->prefix('api/v1/bm
 // them in full, to fill a test administrator's record.
 Route::middleware([AuthenticateProctad::class, 'throttle:60,1'])->prefix('api/v1/proctad')->group(function () {
     Route::get('users', [ProctadController::class, 'users'])->name('proctad.users');
+    Route::get('signatories', [ProctadController::class, 'signatories'])->name('proctad.signatories');
     Route::get('users/{user}', [ProctadController::class, 'user'])->whereNumber('user')->name('proctad.user');
 });
 

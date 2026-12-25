@@ -105,4 +105,23 @@ class ProctadUsersApiTest extends TestCase
     {
         $this->withToken('secret-token')->getJson('/api/v1/proctad/users')->assertOk()->assertExactJson(['data' => []]);
     }
+
+    public function test_it_lists_the_office_heads_who_sign(): void
+    {
+        $this->getJson('/api/v1/proctad/signatories')->assertUnauthorized();
+
+        $office = OrganizationalUnit::factory()->create(['code' => 'BFO', 'unit_type' => UnitType::FieldOffice]);
+        $head = User::factory()->create(['organizational_unit_id' => $office->id, 'position' => 'Director II', 'status' => UserStatus::Active]);
+        User::factory()->create(['organizational_unit_id' => $office->id, 'position' => 'AO II', 'status' => UserStatus::Active]);
+
+        $data = $this->withToken('secret-token')->getJson('/api/v1/proctad/signatories')->assertOk()->json('data');
+
+        $this->assertSame([[
+            'id' => $head->id,
+            'name' => $head->fresh()->name,
+            'position' => 'Director II',
+            'office_code' => 'BFO',
+            'office_type' => 'field_office',
+        ]], $data);
+    }
 }
