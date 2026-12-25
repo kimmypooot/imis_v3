@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\RecruitmentEmployeeController;
 use App\Http\Controllers\Api\SsoValidateController;
 use App\Http\Controllers\Api\TimsController;
 use App\Http\Controllers\Api\TimsProfileController;
+use App\Http\Controllers\Api\TimsSignatoriesController;
 use App\Http\Controllers\Api\UrrsController;
 use App\Http\Middleware\AuthenticateBmis;
 use App\Http\Middleware\AuthenticateCares;
@@ -93,6 +94,7 @@ Route::middleware([AuthenticateCares::class, 'throttle:60,1'])->prefix('api/v1/c
 Route::middleware([AuthenticateTims::class, 'throttle:60,1'])->prefix('api/v1/tims')->group(function () {
     Route::get('employees', [TimsController::class, 'employees'])->name('tims.employees');
     Route::get('employees/{user}/profile', TimsProfileController::class)->whereNumber('user')->name('tims.profile');
+    Route::get('employees/signatories', TimsSignatoriesController::class)->name('tims.signatories');
 });
 
 // URRS: the people who hold a URRS role and the offices they issue for, and the
