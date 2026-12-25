@@ -2,11 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Enums\AssignmentKind;
+use App\Enums\HeadCapacity;
 use App\Enums\UnitType;
 use App\Models\Application;
 use App\Models\ApplicationAccess;
 use App\Models\ApplicationRole;
 use App\Models\Employee;
+use App\Models\EmployeeAssignment;
 use App\Models\OrganizationalUnit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -81,7 +84,7 @@ class UrrsCollectingOfficersApiTest extends TestCase
         $sfo = OrganizationalUnit::factory()->create(['code' => 'SFO', 'unit_type' => UnitType::FieldOffice]);
         $director = User::factory()->create(['organizational_unit_id' => $sfo->id, 'position' => 'Director II']);
         $employee = Employee::factory()->create(['user_id' => $director->id]);
-        $designation = new \App\Models\EmployeeAssignment(['kind' => \App\Enums\AssignmentKind::Designation, 'as_head' => true, 'head_capacity' => \App\Enums\HeadCapacity::OfficerInCharge, 'to_unit_id' => $esfo->id, 'effective_date' => now()->subMonth()]);
+        $designation = new EmployeeAssignment(['kind' => AssignmentKind::Designation, 'as_head' => true, 'head_capacity' => HeadCapacity::OfficerInCharge, 'to_unit_id' => $esfo->id, 'effective_date' => now()->subMonth()]);
         $designation->employee_id = $employee->id;
         $designation->save();
 

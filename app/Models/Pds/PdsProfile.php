@@ -10,6 +10,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * The single-value items of an employee's PDS (CS Form No. 212, Revised
  * 2026). Identity numbers, the item 34–40 answers and the government ID
  * are encrypted at rest. Written only through PdsWriter.
+ *
+ * The address columns are created in a loop, where Larastan cannot see them.
+ *
+ * @property string|null $residential_city
+ * @property string|null $residential_province
  */
 class PdsProfile extends Model
 {

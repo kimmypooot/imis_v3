@@ -60,6 +60,11 @@ class LeaveRecallTest extends TestCase
         ]);
     }
 
+    public function test_someone_who_can_only_view_leave_can_open_the_list(): void
+    {
+        $this->actingAs($this->userWith(['leave.view']))->get('/admin/hr/leave/applications')->assertOk();
+    }
+
     public function test_recalling_from_the_first_day_gives_every_credit_back(): void
     {
         Notification::fake();

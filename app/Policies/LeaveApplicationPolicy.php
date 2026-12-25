@@ -8,8 +8,8 @@ use App\Models\ApprovalDelegation;
 use App\Models\LeaveApplication;
 use App\Models\LeaveDesignation;
 use App\Models\User;
-use App\Support\HR\OfficeHeads;
 use App\Support\HR\Leave\Supervisors;
+use App\Support\HR\OfficeHeads;
 
 /**
  * HR-6b: who can see a leave application (and its form and attachment) —

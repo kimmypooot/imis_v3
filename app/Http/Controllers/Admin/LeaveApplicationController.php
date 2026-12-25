@@ -7,7 +7,10 @@ use App\Enums\LeaveApplicationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\LeaveApplication;
 use App\Models\LeaveCancellationRequest;
+use App\Models\LeaveDesignation;
+use App\Models\User;
 use App\Support\HR\Leave\LeaveApplications;
+use App\Support\HR\Leave\Supervisors;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -47,7 +50,7 @@ class LeaveApplicationController extends Controller
 
     private function isHeadOfAgencyOrOic(User $user): bool
     {
-        $supervisors = app(\App\Support\HR\Leave\Supervisors::class);
+        $supervisors = app(Supervisors::class);
 
         // Director IV (Head of Agency)
         if ($supervisors->headOfAgency()?->id === $user->id) {
@@ -55,7 +58,7 @@ class LeaveApplicationController extends Controller
         }
 
         // Officer-in-charge acting for the Head of Agency
-        return \App\Models\LeaveDesignation::query()->activeOn()->where('designee_id', $user->id)->exists();
+        return LeaveDesignation::query()->activeOn()->where('designee_id', $user->id)->exists();
     }
 
     /** HRD approve or reject an employee's request to cancel an approved leave. */
