@@ -66,8 +66,11 @@ class CutoverReadiness
         $add('Plantilla', 'Service Record certifying officer is set', $officer, $officer ? 'Set' : 'Not Set', '/admin/hr/settings', false);
 
         // Leave.
-        $noCredits = $staff()->whereDoesntHave('leaveLedger')->count();
-        $add('Leave', 'Everyone has leave credits (imported or opening balance)', $noCredits === 0,
+        // Contract of Service and Job Order workers earn none; a status not set yet still counts.
+        $noCredits = $staff()->whereDoesntHave('leaveLedger')
+            ->where(fn (Builder $query) => $query->whereNull('employment_status')
+                ->orWhereNotIn('employment_status', [EmploymentStatus::ContractOfService->value, EmploymentStatus::JobOrder->value]))->count();
+        $add('Leave', 'Everyone who earns leave has credits (imported or opening balance)', $noCredits === 0,
             $noCredits ? "{$noCredits} with an empty leave card" : 'All have credits', '/admin/hr/leave');
 
         $holidays = app(HolidayCalendar::class)->between(today()->startOfYear(), today()->endOfYear())->count();
