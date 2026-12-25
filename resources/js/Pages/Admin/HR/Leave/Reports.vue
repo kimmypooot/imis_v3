@@ -54,6 +54,8 @@ const columns = computed(() => ({
         { key: 'monetized', label: 'VL monetized this year', align: 'right' },
         { key: 'taken', label: 'VL/FL taken this year', align: 'right' },
         { key: 'short', label: 'Still to take', align: 'right' },
+        { key: 'protected', label: 'Kept (service exigency)', align: 'right' },
+        { key: 'to_forfeit', label: 'To forfeit', align: 'right' },
     ],
     without_pay: [
         { key: 'name', label: 'Employee' },

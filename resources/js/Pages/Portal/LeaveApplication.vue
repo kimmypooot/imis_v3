@@ -16,6 +16,7 @@ import HelperText from '@cscro8/ui/Components/Forms/HelperText.vue';
 import ApprovalTrail from '@cscro8/ui/Components/UI/ApprovalTrail.vue';
 import Modal from '@cscro8/ui/Components/Feedback/Modal.vue';
 import { confirm } from '@cscro8/ui/Composables/useDialog.js';
+import RecallOrderFields from '../../Components/HR/RecallOrderFields.vue';
 import { formatCalendarDate, formatDateTime } from '../../Utils/datetime';
 import { leaveActionTones, leaveDates, leaveStatusTones } from '../../Components/HR/leaveStatus';
 
@@ -52,7 +53,7 @@ const cancel = async () => {
 
 // HRD recall an approved leave from a date: the days from then on go back to the credits.
 const recallOpen = ref(false);
-const recall = useForm({ effective_date: '', reason: '', scan: null });
+const recall = useForm({ effective_date: '', reason: '', scan: null, service_exigency: false, required_work: '', why_not_deferred: '', issuing_authority: '' });
 const openRecall = () => {
     recall.reset();
     recall.clearErrors();
@@ -140,6 +141,7 @@ const days = (value) => Number(value ?? 0).toLocaleString(undefined, { maximumFr
                         <dd class="mt-0.5 text-text">
                             From {{ formatCalendarDate(application.recall_from) }}, recorded by {{ application.recalled_by }} on {{ formatDateTime(application.recalled_at) }}.
                             <span class="block whitespace-pre-line">{{ application.recall_reason }}</span>
+                            <span v-if="application.recall_order" class="block whitespace-pre-line text-sm text-text-muted">Service exigency, ordered by {{ application.recall_order.issuing_authority }}. Required work: {{ application.recall_order.required_work }} Why not deferred: {{ application.recall_order.why_not_deferred }}</span>
                             <span v-if="application.recalled_days" class="block text-sm text-text-muted">{{ days(application.recalled_days) }} credit(s) given back.</span>
                             <a v-if="application.has_recall_scan" :href="`/leave/applications/${application.id}/recall-scan`" target="_blank" rel="noopener" class="block text-link hover:underline">{{ application.recall_scan_name }}</a>
                         </dd>
@@ -239,6 +241,7 @@ const days = (value) => Number(value ?? 0).toLocaleString(undefined, { maximumFr
                 <Textarea id="recall-reason" v-model="recall.reason" class="mt-1" required />
                 <InputError :message="recall.errors.reason" />
             </div>
+            <RecallOrderFields :form="recall" />
             <div>
                 <InputLabel for="recall-scan">Scan of the signed recall (optional)</InputLabel>
                 <FileInput id="recall-scan" v-model="recall.scan" class="mt-1" accept="application/pdf,image/jpeg,image/png" :max-size-mb="10" :invalid="!!recall.errors.scan" hint="PDF, JPG or PNG, up to 10 MB." />

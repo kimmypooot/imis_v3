@@ -6,6 +6,7 @@ use App\Enums\LeaveApplicationStatus;
 use App\Enums\LeaveDetail;
 use App\Enums\LeaveStepAction;
 use App\Enums\PermissionName;
+use App\Enums\UnitType;
 use App\Models\ApprovalDelegation;
 use App\Models\Employee;
 use App\Models\LeaveApplication;
@@ -17,6 +18,7 @@ use App\Models\User;
 use App\Notifications\LeaveApplicationUpdate;
 use App\Support\ApprovalTrail;
 use App\Support\HR\CertifyingOfficer;
+use App\Support\HR\OfficeHeads;
 use App\Support\HR\PositionTitles;
 use App\Support\HR\Signatures;
 use App\Support\Notifications\NotificationTemplates;
@@ -75,6 +77,7 @@ class LeaveApplications
         private readonly WorkingDays $workingDays,
         private readonly Supervisors $supervisors,
         private readonly LeaveCharge $leaveCharge,
+        private readonly OfficeHeads $officeHeads,
     ) {}
 
     // ── Filing ───────────────────────────────────────────────────────
@@ -220,7 +223,7 @@ class LeaveApplications
                 // The form is generated with the signatories named and the credits as they stand now, kept so a reprint is the same form.
                 $application->forceFill([
                     'current_step' => null,
-                    'signatories' => $this->signatories($employee),
+                    'signatories' => $this->signatories($employee, $type),
                     'certified_credits' => $this->credits->balances($employee)->pluck('balance', 'code')->all(),
                     'certified_at' => now(),
                 ])->save();
@@ -277,10 +280,11 @@ class LeaveApplications
      * Who signs the printed form, named when it is generated: the
      * immediate supervisor (recommendation), the certifying officer of HR
      * (credits) and the Head of Agency, or the officer-in-charge for the day.
+     * Vacation and Forced Leave follow Annex A of CSC OM No. 59, s. 2026.
      *
      * @return array{recommender: ?array{name: string, position: string}, certifier: ?array{name: string, position: string}, approver: ?array{name: string, position: string, acting_for: string}}
      */
-    public function signatories(Employee $employee): array
+    public function signatories(Employee $employee, LeaveType $type): array
     {
         $supervisor = $this->supervisors->for($employee);
         $certifying = app(CertifyingOfficer::class);
@@ -296,22 +300,84 @@ class LeaveApplications
         $approver = $designation?->designee ?? $head;
         $title = fn (?string $position): string => trim((string) preg_replace('/\s*[(,].*$/', '', (string) $position));
 
+        // Nobody approves their own leave: an officer-in-charge's goes to the head they act for.
+        if ($approver?->id === $employee->user_id) {
+            $approver = $head;
+            $designation = null;
+        }
+        $actingFor = $designation ? (string) $head?->name : '';
         // The Head's own leave goes to the Chairperson, who is outside IMIS.
-        $headOwn = $approver !== null && $approver->id === $employee->user_id;
+        $toChairperson = $approver !== null && $approver->id === $employee->user_id;
+
+        if (in_array($type->code, ['VL', 'FL'], true)) {
+            $annex = $this->annexA($employee, $supervisor);
+            $supervisor = $annex['recommender'];
+            $toChairperson = $annex['approver'] === 'chairperson';
+            if ($annex['approver'] instanceof User) {
+                $approver = $annex['approver'];
+                $actingFor = (string) $annex['acting_for'];
+            } elseif ($annex['approver'] === null) {
+                $approver = null;
+            }
+        }
+
+        $chairperson = (string) Settings::get(Supervisors::CHAIRPERSON_SETTING);
 
         return [
             'recommender' => $supervisor['name'] ? ['name' => (string) $supervisor['name'], 'position' => $title($supervisor['position'])] : null,
             'certifier' => $officer['name'] ? ['name' => (string) $officer['name'], 'position' => $title($officer['position'])] : null,
-            'approver' => $headOwn && filled(Settings::get(Supervisors::CHAIRPERSON_SETTING)) ? [
-                'name' => (string) Settings::get(Supervisors::CHAIRPERSON_SETTING),
-                'position' => 'Chairperson',
-                'acting_for' => '',
-            ] : ($approver && ! $headOwn ? [
-                'name' => $approver->name,
-                'position' => $title(PositionTitles::withoutFormer($approver->position)),
-                'acting_for' => $designation ? (string) $head?->name : '',
-            ] : null),
+            'approver' => match (true) {
+                $toChairperson => $chairperson === '' ? null : ['id' => null, 'name' => $chairperson, 'position' => 'Chairperson', 'acting_for' => ''],
+                $approver !== null => ['id' => $approver->id, 'name' => $approver->name, 'position' => $title(PositionTitles::withoutFormer($approver->position)), 'acting_for' => $actingFor],
+                default => null,
+            },
         ];
+    }
+
+    /**
+     * CSC OM No. 59, s. 2026, Annex A, for a Regional Office. `approver` is
+     * `head` (the Head of Agency or OIC), `chairperson`, the Director II of
+     * the field office, or null when that office has no head (signed by hand).
+     * A supervisor HR set still recommends.
+     *
+     * @param  array{name: ?string, position: ?string, source: ?string}  $supervisor
+     * @return array{recommender: array{name: ?string, position: ?string}, approver: User|string|null, acting_for: string}
+     */
+    private function annexA(Employee $employee, array $supervisor): array
+    {
+        $user = $employee->user;
+        $position = mb_strtolower(trim((string) $user->position));
+        $set = $supervisor['source'] === 'set';
+        $person = fn (?User $who): array => ['name' => $who?->name, 'position' => PositionTitles::withoutFormer($who?->position)];
+        $result = fn (array $recommender, User|string|null $approver, string $actingFor = ''): array => [
+            'recommender' => $set ? $supervisor : $recommender, 'approver' => $approver, 'acting_for' => $actingFor,
+        ];
+
+        if ($position === 'director iv') {
+            return $result(['name' => (string) Settings::get('hr_csc_assistant_commissioner'), 'position' => 'Assistant Commissioner'], 'chairperson');
+        }
+        if ($position === 'director iii') {
+            return $result($person($this->supervisors->headOfAgency()), 'chairperson');
+        }
+
+        $unit = $this->supervisors->officeFor($employee);
+        $officeHead = $this->officeHeads->of($unit?->id);
+        $field = in_array($unit?->unit_type, [UnitType::FieldOffice, UnitType::SatelliteOffice], true);
+        $divisionChief = in_array($position, ['director ii', 'chief personnel specialist (chief human resource specialist)', 'attorney vi'], true)
+            || ($officeHead?->id === $user->id && $unit?->code !== 'ORD');
+
+        if ($divisionChief) {
+            $assistants = User::query()->where('status', 'active')->whereRaw('LOWER(TRIM(position)) = ?', ['director iii'])->get();
+
+            return $result($person($assistants->count() === 1 ? $assistants->first() : null), 'head');
+        }
+        if (! $field) {
+            return $result($supervisor, 'head');
+        }
+
+        $regular = $this->officeHeads->regular()[$unit->id]['user'] ?? null;
+
+        return $result($supervisor, $officeHead, $officeHead && $regular && $regular->id !== $officeHead->id ? $regular->name : '');
     }
 
     /**
@@ -325,6 +391,8 @@ class LeaveApplications
         if (! $application->status->isOpen()) {
             throw ValidationException::withMessages(['decision' => 'This application has already been decided.']);
         }
+
+        $this->refuseOwn($application, $by, 'decision');
 
         $decision = (string) ($data['decision'] ?? '');
         $remarks = trim((string) ($data['remarks'] ?? ''));
@@ -371,10 +439,12 @@ class LeaveApplications
      * `recalled`. HRD record it, with a scan of the signed recall if there is
      * one.
      *
-     * @param  array<string, mixed>  $data  validated: effective_date, reason, scan
+     * @param  array<string, mixed>  $data  validated: effective_date, reason, scan, and for a service
+     *                                      exigency: service_exigency, required_work, why_not_deferred, issuing_authority
      */
     public function recall(LeaveApplication $application, User $by, array $data, bool $asCancellation = false): LeaveApplication
     {
+        $this->refuseOwn($application, $by, 'effective_date');
         if ($application->status !== LeaveApplicationStatus::Approved) {
             throw ValidationException::withMessages(['effective_date' => 'Only an approved leave can be recalled.']);
         }
@@ -385,6 +455,10 @@ class LeaveApplications
         }
 
         $effective = Carbon::parse($data['effective_date'])->startOfDay();
+        // CSC OM No. 59, s. 2026, V.B.2: only a written order for service exigency keeps the mandatory days.
+        $order = ! $asCancellation && filter_var($data['service_exigency'] ?? false, FILTER_VALIDATE_BOOLEAN)
+            ? collect($data)->only(['required_work', 'why_not_deferred', 'issuing_authority'])->all()
+            : null;
         $employee = $application->employee;
         $type = $application->leaveType()->with(['chargedTo', 'excessChargedTo'])->first();
         $covered = collect($application->coveredDates());
@@ -429,7 +503,7 @@ class LeaveApplications
 
         $when = $removed->count() === 1 ? Carbon::parse($removed->first())->format('M j') : Carbon::parse($removed->first())->format('M j').'–'.Carbon::parse($removed->last())->format('M j');
 
-        return DB::transaction(function () use ($application, $by, $data, $reason, $effective, $employee, $type, $kept, $keptWorking, $full, $removedCredits, $removedWith, $removedWithout, $restore, $charges, $when, $asCancellation) {
+        return DB::transaction(function () use ($application, $by, $data, $reason, $effective, $employee, $type, $kept, $keptWorking, $full, $removedCredits, $removedWith, $removedWithout, $restore, $charges, $when, $asCancellation, $order) {
             foreach ($restore as $code => $amount) {
                 $credits = LeaveType::query()->where('code', $code)->first();
                 if ($credits) {
@@ -445,6 +519,10 @@ class LeaveApplications
                 'recall_reason' => $reason,
                 'recalled_days' => array_sum($restore),
             ];
+            if ($order !== null) {
+                $changes['recall_order'] = $order;
+                $changes['exigency_days'] = round((float) $application->exigency_days + array_sum($restore), 3);
+            }
 
             if ($full) {
                 // A leave the employee asked to cancel is cancelled; one HRD took back on their own is recalled.
@@ -544,6 +622,8 @@ class LeaveApplications
             throw ValidationException::withMessages(['decision' => 'That request has already been decided.']);
         }
 
+        $this->refuseOwn($request->application, $by, 'decision');
+
         $approved = ($data['decision'] ?? '') === 'approved';
         $remarks = trim((string) ($data['remarks'] ?? ''));
         if (! $approved && $remarks === '') {
@@ -580,6 +660,13 @@ class LeaveApplications
 
             return $request->fresh();
         });
+    }
+
+    private function refuseOwn(LeaveApplication $application, User $by, string $field): void
+    {
+        if ($application->employee->user_id === $by->id) {
+            throw ValidationException::withMessages([$field => 'You can\'t act on your own leave.']);
+        }
     }
 
     // ── Approving ────────────────────────────────────────────────────
@@ -757,6 +844,7 @@ class LeaveApplications
             'recalled_at' => $application->recalled_at?->toIso8601String(),
             'recall_from' => $application->recall_from?->toDateString(),
             'recall_reason' => $application->recall_reason,
+            'recall_order' => $application->recall_order,
             'recalled_days' => $application->recalled_days !== null ? (float) $application->recalled_days : null,
             'recalled_by' => $application->recalled_at ? $application->recaller()->value('name') : null,
             'has_recall_scan' => $application->recall_path !== null,

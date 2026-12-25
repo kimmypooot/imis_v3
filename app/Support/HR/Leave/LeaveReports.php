@@ -86,11 +86,12 @@ class LeaveReports
     }
 
     /**
-     * Everyone in service with at least 10 days of VL who hasn't taken 5
-     * days of forced or vacation leave in the year (legacy
-     * forced_leave_compliance). Vacation Leave monetized this year still counts
-     * toward the 10 days: someone with 15 who monetized 10 must still take it
-     * (Omnibus Rules on Leave, as taught in LACE, April 2026).
+     * The year-end review of the mandatory leave (Omnibus Rules on Leave,
+     * Sec. 25): everyone with 10 days of VL who hasn't taken 5 days of forced
+     * or vacation leave. The 10 days count what was already taken or
+     * monetized this year. Days cancelled for service exigency are kept
+     * (25(b)), and someone who retired or resigned that year forfeits nothing
+     * (25(c)). HRD posts any deduction; nothing here is automatic.
      *
      * @return Collection<int, array<string, mixed>>
      */
@@ -108,19 +109,30 @@ class LeaveReports
         $monetized = LeaveMonetization::query()->whereIn('status', ['approved', 'released'])->where('calendar_year', $year)->where('kind', 'partial')
             ->get(['employee_id', 'vl_days'])->groupBy('employee_id')->map(fn ($rows) => (float) $rows->sum('vl_days'));
 
+        $protected = LeaveApplication::query()->whereIn('leave_type_id', $codes)->whereYear('date_from', $year)->where('exigency_days', '>', 0)
+            ->get(['employee_id', 'exigency_days'])->groupBy('employee_id')->map(fn ($rows) => (float) $rows->sum('exigency_days'));
+
+        $yearEnd = Carbon::create($year, 12, 31);
+        $asOf = $yearEnd->lt(today()) ? $yearEnd : today();
+
         return Employee::query()->with('user.organizationalUnit')->get()
-            ->reject(fn (Employee $employee) => $employee->isSeparated())
+            ->reject(fn (Employee $employee) => $employee->separation_date !== null && $employee->separation_date->year <= $year)
             ->map(fn (Employee $employee) => [
                 'employee_id' => $employee->id,
                 'name' => $employee->user->name,
                 'photo_url' => $employee->user->profile_photo_url,
                 'office' => $employee->user->organizationalUnit?->short_name ?: $employee->user->organizationalUnit?->name,
-                'vl_balance' => $this->credits->balance($employee, $vl),
+                'vl_balance' => $this->credits->balance($employee, $vl, $asOf),
                 'monetized' => round($monetized[$employee->id] ?? 0, 3),
                 'taken' => round($taken[$employee->id] ?? 0, 3),
             ])
-            ->filter(fn (array $row) => $row['vl_balance'] + $row['monetized'] >= self::FORCED_LEAVE_VL_THRESHOLD && $row['taken'] < self::FORCED_LEAVE_DAYS)
-            ->map(fn (array $row) => [...$row, 'short' => round(self::FORCED_LEAVE_DAYS - $row['taken'], 3)])
+            ->filter(fn (array $row) => $row['vl_balance'] + $row['monetized'] + $row['taken'] >= self::FORCED_LEAVE_VL_THRESHOLD && $row['taken'] < self::FORCED_LEAVE_DAYS)
+            ->map(function (array $row) use ($protected) {
+                $short = round(self::FORCED_LEAVE_DAYS - $row['taken'], 3);
+                $kept = round(min($short, $protected[$row['employee_id']] ?? 0), 3);
+
+                return [...$row, 'short' => $short, 'protected' => $kept, 'to_forfeit' => round($short - $kept, 3)];
+            })
             ->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->values();
     }
 

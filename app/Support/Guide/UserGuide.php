@@ -4,6 +4,7 @@ namespace App\Support\Guide;
 
 use App\Models\User;
 use App\Support\HR\Dtr\DtrEntryVerification;
+use App\Support\HR\Leave\ForcedLeaveSchedules;
 use App\Support\HR\Leave\LeaveApplications;
 use App\Support\HR\Payroll\PayrollAccounting;
 use App\Support\HR\Payroll\PayslipApprovers;
@@ -115,6 +116,7 @@ class UserGuide
         return match ($audience) {
             // A supervisor, HR certifier, the Head or an officer-in-charge.
             'leaveApprover' => app(LeaveApplications::class)->isApprover($user),
+            'leaveScheduler' => app(ForcedLeaveSchedules::class)->canOpen($user),
             // Supervises or heads people whose entered DTR days they verify.
             'dtrVerifier' => app(DtrEntryVerification::class)->employeeIdsFor($user)->isNotEmpty(),
             // The head of HRD, or someone designated head of HRD.

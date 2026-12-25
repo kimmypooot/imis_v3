@@ -13,6 +13,7 @@ import Select from '@cscro8/ui/Components/Forms/Select.vue';
 import TextInput from '@cscro8/ui/Components/Forms/TextInput.vue';
 import Checkbox from '@cscro8/ui/Components/Forms/Checkbox.vue';
 import InputError from '@cscro8/ui/Components/Forms/InputError.vue';
+import FileInput from '@cscro8/ui/Components/Forms/FileInput.vue';
 import LeaveCard from '../../../../Components/HR/LeaveCard.vue';
 import { formatCalendarDate } from '../../../../Utils/datetime';
 
@@ -44,7 +45,7 @@ const typeOptions = computed(() => props.balances.map((balance) => ({ value: bal
 
 // ── Opening balance / adjustment ─────────────────────────────────────
 const entryOpen = ref(false);
-const entry = useForm({ leave_type_id: '', kind: 'opening', entry_date: '', amount: '', particulars: '' });
+const entry = useForm({ leave_type_id: '', kind: 'opening', entry_date: '', amount: '', particulars: '', document: null });
 const openEntry = () => {
     entry.reset();
     entry.clearErrors();
@@ -260,7 +261,7 @@ const field = 'mt-1 block w-full';
             </div>
         </Card>
 
-        <LeaveCard :year="year" :years="years" :balances="balances" :family-visit="familyVisit" :card="card" :monthly="monthly" :can-reverse="canManage" @year="changeYear" @reverse="openReverse" @correct="openCorrect" @correct-month="openCorrectMonth" />
+        <LeaveCard :year="year" :years="years" :balances="balances" :family-visit="familyVisit" :card="card" :monthly="monthly" :can-reverse="canManage" :document-base="`${base}/entries`" @year="changeYear" @reverse="openReverse" @correct="openCorrect" @correct-month="openCorrectMonth" />
     </div>
 
     <Modal :open="ctoOpen" title="Add a CTO certificate" icon="plus" tone="success" @close="ctoOpen = false">
@@ -317,6 +318,11 @@ const field = 'mt-1 block w-full';
             <TextInput id="entry-amount" v-model="entry.amount" type="number" step="0.001" label="Days" required helper-text="An adjustment can be negative (a deduction)." :error="entry.errors.amount" />
             <div class="sm:col-span-2">
                 <TextInput id="entry-particulars" v-model="entry.particulars" label="Particulars (e.g. Balance carried over from the paper leave card)" required :error="entry.errors.particulars" />
+            </div>
+            <div class="sm:col-span-2">
+                <InputLabel for="entry-document">Supporting document (optional)</InputLabel>
+                <FileInput id="entry-document" v-model="entry.document" class="mt-1" accept="application/pdf,image/jpeg,image/png" :max-size-mb="10" :invalid="!!entry.errors.document" hint="PDF, JPG or PNG, up to 10 MB." />
+                <InputError :message="entry.errors.document" />
             </div>
         </form>
         <template #footer>

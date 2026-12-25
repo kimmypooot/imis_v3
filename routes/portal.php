@@ -24,6 +24,7 @@ use App\Http\Controllers\GuideController;
 use App\Http\Controllers\LeaveApplicationController;
 use App\Http\Controllers\LeaveApprovalController;
 use App\Http\Controllers\LeaveDelegationController;
+use App\Http\Controllers\LeaveScheduleController;
 use App\Http\Controllers\My201FileController;
 use App\Http\Controllers\MyDataCorrectionController;
 use App\Http\Controllers\MyDataExportController;
@@ -184,6 +185,11 @@ Route::middleware('auth')->group(function () {
     Route::get('leave/applications/{application}/scan', [LeaveApplicationController::class, 'scan'])->name('leave.applications.scan');
     Route::get('leave/applications/{application}/recall-scan', [LeaveApplicationController::class, 'recallScan'])->name('leave.applications.recall-scan');
     Route::get('leave/approvals', [LeaveApprovalController::class, 'index'])->name('leave.approvals');
+    // Forced leave schedule: who may open, enter and approve is checked in the controller (ForcedLeaveSchedules).
+    Route::get('leave/schedule', [LeaveScheduleController::class, 'index'])->name('leave.schedule');
+    Route::post('leave/schedule/{employee}/preview', [LeaveScheduleController::class, 'preview'])->middleware('throttle:240,1')->name('leave.schedule.preview');
+    Route::post('leave/schedule/{employee}', [LeaveScheduleController::class, 'store'])->middleware('throttle:120,1')->name('leave.schedule.store');
+    Route::post('leave/schedule/entries/{schedule}/approve', [LeaveScheduleController::class, 'approve'])->middleware('throttle:120,1')->name('leave.schedule.approve');
     Route::post('leave/approvals/steps/{step}', [LeaveApprovalController::class, 'act'])->middleware('throttle:60,1')->name('leave.approvals.act');
 
     // Out-of-office: hand your supervisor step on leave approvals to a colleague for a period.

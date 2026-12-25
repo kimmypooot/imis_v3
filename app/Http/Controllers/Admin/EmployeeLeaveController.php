@@ -10,14 +10,19 @@ use App\Models\Employee;
 use App\Models\LeaveCardMonth;
 use App\Models\LeaveLedgerEntry;
 use App\Models\User;
+use App\Notifications\HrUpdate;
 use App\Support\HR\Leave\CtoCertificates;
+use App\Support\HR\Leave\LeaveApplications;
 use App\Support\HR\Leave\LeaveCredits;
 use App\Support\HR\Leave\Supervisors;
+use App\Support\Notifications\NotificationTemplates;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * HR-6a: one person's leave card for HR — balances, the year's ledger
@@ -80,7 +85,31 @@ class EmployeeLeaveController extends Controller
             'kind' => $entry->kind->value, 'type' => $entry->leaveType->code, 'amount' => (float) $entry->amount,
         ]);
 
+        if ($entry->kind === LedgerEntryKind::Adjustment) {
+            $this->tellAdjusted($employee, $entry);
+        }
+
         return back()->with('status', "**{$entry->kind->label()}** posted.");
+    }
+
+    public function document(Employee $employee, LeaveLedgerEntry $entry): StreamedResponse
+    {
+        $this->authorize('viewLeave', $employee);
+        abort_unless($entry->document_path !== null, 404);
+
+        $this->audit()->record(AuditEvent::LeaveCreditDocumentViewed, "Opened the supporting document of a leave credit entry of {$employee->user->name}", $entry);
+
+        return Storage::disk(LeaveApplications::DISK)->download($entry->document_path, $entry->document_name);
+    }
+
+    /** CSC OM No. 59, s. 2026, V.D: the employee is told of a change to their leave record. */
+    private function tellAdjusted(Employee $employee, LeaveLedgerEntry $entry): void
+    {
+        $employee->user->notify(new HrUpdate(...NotificationTemplates::render('leave_adjusted', [
+            'leave_type' => $entry->leaveType->name,
+            'amount' => ($entry->amount > 0 ? '+' : '').((float) $entry->amount),
+            'particulars' => $entry->particulars,
+        ]), url: '/my/leave/card'));
     }
 
     public function storeCto(Request $request, Employee $employee, CtoCertificates $certificates): RedirectResponse
@@ -118,6 +147,8 @@ class EmployeeLeaveController extends Controller
 
         $this->audit()->record(AuditEvent::LeaveCreditReversed, "Reversed a leave credit entry of {$employee->user->name}", $reversal, ['reversed_entry' => $entry->id, 'reason' => $data['reason']]);
 
+        $this->tellAdjusted($employee, $reversal);
+
         return back()->with('status', 'The entry was reversed.');
     }
 
@@ -134,6 +165,8 @@ class EmployeeLeaveController extends Controller
         $this->audit()->record(AuditEvent::LeaveCreditCorrected, "Corrected a leave credit entry of {$employee->user->name}", $result['corrected'], [
             'corrected_entry' => $entry->id, 'reversal' => $result['reversal']->id, 'from' => (float) $entry->amount, 'to' => (float) $result['corrected']->amount, 'reason' => $data['reason'],
         ]);
+
+        $this->tellAdjusted($employee, $result['corrected']);
 
         return back()->with('status', 'The entry was corrected.');
     }

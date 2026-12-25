@@ -116,6 +116,7 @@ export const portalNavItems = [
                     { label: 'Leave Monetization', href: '/my/leave/monetization', icon: 'tag' },
                     { label: 'Flexible Work', href: '/my/flexible-work', icon: 'clock' },
                     { label: 'Leave Approvals', href: '/leave/approvals', icon: 'checkCircle', flag: 'leaveApprover' },
+                    { label: 'Forced Leave Schedule', href: '/leave/schedule', icon: 'calendar', flag: 'leaveScheduler' },
                 ],
             },
             {

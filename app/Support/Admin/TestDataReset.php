@@ -59,7 +59,7 @@ class TestDataReset
         'leave_applications' => [
             'label' => 'Leave applications and approvals',
             'description' => 'Applications with their approval steps and attachments, monetizations, OIC designations and approval delegations.',
-            'tables' => ['leave_application_steps', 'leave_applications', 'leave_monetizations', 'leave_designations', 'approval_delegations'],
+            'tables' => ['leave_application_steps', 'leave_applications', 'leave_monetizations', 'leave_designations', 'approval_delegations', 'forced_leave_schedules'],
             'files' => [
                 'leave_application_steps' => ['signature_path'],
                 'leave_applications' => ['signature_path', 'clearance_path', 'attachment_path'],

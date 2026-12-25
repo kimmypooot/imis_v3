@@ -4,13 +4,16 @@ namespace Tests\Feature\HR;
 
 use App\Enums\EmploymentStatus;
 use App\Enums\LeaveApplicationStatus;
+use App\Enums\UnitType;
 use App\Models\Employee;
 use App\Models\EmployeeWorkSchedule;
 use App\Models\Holiday;
 use App\Models\LeaveApplication;
 use App\Models\LeaveType;
+use App\Models\OrganizationalUnit;
 use App\Models\Permission;
 use App\Models\Role;
+use App\Models\Setting;
 use App\Models\User;
 use App\Models\WorkSchedule;
 use App\Notifications\LeaveApplicationUpdate;
@@ -18,6 +21,7 @@ use App\Support\HR\Dtr\DailyTimeRecord;
 use App\Support\HR\Leave\LeaveApplications;
 use App\Support\HR\Leave\LeaveCredits;
 use App\Support\Portal\NeedsAttention;
+use App\Support\Settings\Settings;
 use Database\Seeders\LeaveTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -208,6 +212,55 @@ class LeavePaperProcessTest extends TestCase
         $this->assertSame(LeaveApplicationStatus::Cancelled, $application->fresh()->status);
 
         $this->actingAs($this->hrd)->post("/admin/hr/leave/applications/{$application->id}/decision", ['decision' => 'approved'])->assertSessionHasErrors('decision');
+    }
+
+    /** CSC OM No. 59, s. 2026, Annex A: who recommends and approves vacation and forced leave in a Regional Office. */
+    public function test_vacation_leave_signatories_follow_annex_a_of_om_59(): void
+    {
+        $director = User::factory()->create(['position' => 'Director III']);
+        $field = OrganizationalUnit::factory()->create(['unit_type' => UnitType::FieldOffice]);
+        $fieldHead = User::factory()->create(['position' => 'Director II', 'organizational_unit_id' => $field->id]);
+        Setting::query()->where('key', 'hr_csc_assistant_commissioner')->firstOrFail()->forceFill(['value' => 'Assistant Commissioner Name'])->save();
+        $chairperson = Settings::get('hr_csc_chairperson');
+        $names = function (User $applicant): array {
+            $employee = Employee::query()->where('user_id', $applicant->id)->first() ?? Employee::factory()->for($applicant)->create();
+            $signatories = app(LeaveApplications::class)->signatories($employee->fresh(), $this->type('FL'));
+
+            return [$signatories['recommender']['name'] ?? null, $signatories['approver']['name'] ?? null];
+        };
+
+        $fieldStaff = User::factory()->create(['position' => 'Human Resource Specialist', 'organizational_unit_id' => $field->id]);
+        $this->assertSame([$fieldHead->name, $fieldHead->name], $names($fieldStaff));
+        $this->assertSame([$director->name, $this->head->name], $names($fieldHead));
+        $this->assertSame([$director->name, $this->head->name], $names(User::factory()->create(['position' => 'Chief Personnel Specialist (Chief Human Resource Specialist)'])));
+        $this->assertSame([$this->head->name, $chairperson], $names($director));
+        $this->assertSame(['Assistant Commissioner Name', $chairperson], $names($this->head));
+
+        // Other leave types keep the head of agency.
+        $employee = Employee::query()->where('user_id', $fieldStaff->id)->sole();
+        $signatories = app(LeaveApplications::class)->signatories($employee, $this->type('SL'));
+        $this->assertSame($this->head->name, $signatories['approver']['name']);
+    }
+
+    public function test_hrd_cannot_decide_or_recall_their_own_leave(): void
+    {
+        $this->actingAs($this->employee->user)->post('/my/leave/applications', $this->vacation())->assertRedirect();
+        $application = LeaveApplication::query()->sole();
+        $role = Role::factory()->create();
+        $role->permissions()->attach(Permission::query()->firstOrCreate(['name' => 'leave.manage'], ['display_name' => 'leave.manage']));
+        $this->employee->user->roles()->attach($role);
+        $own = $this->employee->user->fresh();
+
+        $this->actingAs($own)->post("/admin/hr/leave/applications/{$application->id}/decision", ['decision' => 'approved'])->assertSessionHasErrors('decision');
+        $this->assertSame(LeaveApplicationStatus::ForReview, $application->fresh()->status);
+
+        $this->actingAs($this->hrd)->post("/admin/hr/leave/applications/{$application->id}/decision", ['decision' => 'approved'])->assertSessionHasNoErrors();
+        $this->actingAs($own)->post("/admin/hr/leave/applications/{$application->id}/recall", ['effective_date' => '2026-06-17', 'reason' => 'Work'])->assertSessionHasErrors('effective_date');
+
+        $this->actingAs($own)->post("/my/leave/applications/{$application->id}/cancellation", ['effective_date' => '2026-06-17', 'reason' => 'Plans changed'])->assertSessionHasNoErrors();
+        $request = $application->cancellationRequests()->sole();
+        $this->actingAs($own)->post("/admin/hr/leave/cancellations/{$request->id}/decision", ['decision' => 'approved'])->assertSessionHasErrors('decision');
+        $this->assertSame(LeaveApplicationStatus::Approved, $application->fresh()->status);
     }
 
     /**

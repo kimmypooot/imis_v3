@@ -391,6 +391,7 @@ Route::middleware('auth')->group(function () {
         Route::get('admin/hr/leave/tardiness', [TardinessController::class, 'index'])->name('admin.hr.leave.tardiness');
         Route::get('admin/hr/leave/calendar/{application}', [LeaveCalendarController::class, 'show'])->name('admin.hr.leave.calendar.show');
         Route::get('admin/hr/employees/{employee}/leave', [EmployeeLeaveController::class, 'show'])->name('admin.hr.employees.leave');
+        Route::get('admin/hr/employees/{employee}/leave/entries/{entry}/document', [EmployeeLeaveController::class, 'document'])->scopeBindings()->name('admin.hr.employees.leave.document');
     });
 
     // DTR: biometric logs uploaded by HRD. `dtr.manage` also reads.
