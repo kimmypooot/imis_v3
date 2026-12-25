@@ -11,7 +11,8 @@
  * pages[] (optional: more paths this article explains, beyond its link,
  * as Str::is patterns such as 'my/saln/*'; the page's "How does this work?"
  * link opens it), audience[] (optional roles that come from someone's position, as in the
- * sidebar: leaveApprover, dtrVerifier, payslipApprover, payrollTaxReviewer).
+ * sidebar: leaveApprover, dtrVerifier, payslipApprover, payrollTaxReviewer,
+ * paySelfService).
  * An article with requires or audience shows when either one matches.
  */
 return [
@@ -496,6 +497,7 @@ return [
                         'Once the head of HRD approves it, choose "View payslip" in your requests list to read and print it.',
                     ],
                     'link' => ['label' => 'My Payslips', 'href' => '/my/payslips'],
+                    'audience' => ['paySelfService'],
                 ],
                 [
                     'slug' => 'my-earnings',
@@ -507,6 +509,7 @@ return [
                         'Questions about an amount go to the Human Resource Division.',
                     ],
                     'link' => ['label' => 'My Earnings & Deductions', 'href' => '/my/earnings'],
+                    'audience' => ['paySelfService'],
                 ],
             ],
         ],

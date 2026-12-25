@@ -23,8 +23,11 @@ use App\Support\HR\Payroll\Loans;
 use App\Support\HR\Payroll\Payrolls;
 use App\Support\HR\Payroll\PayrollWorkbook;
 use App\Support\HR\Payroll\WithholdingTaxGuide;
+use App\Support\Settings\Settings;
+use App\Support\Settings\SettingsSnapshot;
 use Database\Seeders\PayComponentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -45,6 +48,8 @@ class PayrollTest extends TestCase
         parent::setUp();
 
         $this->travelTo('2026-10-10 09:00:00');
+        Cache::forever(Settings::CACHE_KEY, [...Settings::all(), 'payroll_self_service' => true]);
+        app(SettingsSnapshot::class)->values = null;
         $this->hrd = OrganizationalUnit::factory()->create(['name' => 'Human Resource Division', 'short_name' => 'HRD', 'code' => 'HRD']);
         $this->seed(PayComponentSeeder::class);
 

@@ -9,6 +9,7 @@ use App\Models\EmployeeLoan;
 use App\Models\OrganizationalUnit;
 use App\Models\PayComponent;
 use App\Models\PayrollRun;
+use App\Models\PayslipRequest;
 use App\Models\Permission;
 use App\Models\PlantillaAppointment;
 use App\Models\PlantillaItem;
@@ -16,12 +17,19 @@ use App\Models\Role;
 use App\Models\SalarySchedule;
 use App\Models\User;
 use App\Notifications\HrUpdate;
+use App\Support\Guide\UserGuide;
 use App\Support\HR\Payroll\DeductionNotices;
 use App\Support\HR\Payroll\Loans;
 use App\Support\HR\Payroll\Payrolls;
 use App\Support\HR\Plantilla\Plantilla;
+use App\Support\Portal\QuickAccess;
+use App\Support\Privacy\PersonalDataExport;
+use App\Support\Settings\SettingRegistry;
+use App\Support\Settings\Settings;
+use App\Support\Settings\SettingsSnapshot;
 use Database\Seeders\PayComponentSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -42,6 +50,8 @@ class EarningsDeductionsTest extends TestCase
         parent::setUp();
 
         $this->travelTo('2026-10-10 09:00:00');
+        Cache::forever(Settings::CACHE_KEY, [...Settings::all(), 'payroll_self_service' => true]);
+        app(SettingsSnapshot::class)->values = null;
         $this->hrd = OrganizationalUnit::factory()->create(['name' => 'Human Resource Division', 'short_name' => 'HRD', 'code' => 'HRD']);
         $this->seed(PayComponentSeeder::class);
 
@@ -158,6 +168,60 @@ class EarningsDeductionsTest extends TestCase
         $this->finalizeRun($run, $hr);
         app(DeductionNotices::class)->afterFinalize($run);
         Notification::assertSentTo($employee->user, HrUpdate::class, fn ($n) => $n->toArray($employee->user)['title'] === 'Deduction reflected in your payslip');
+    }
+
+    public function test_payroll_closed_to_employees_shuts_their_pages_and_notices_but_not_payroll_staffs(): void
+    {
+        $employee = $this->staff();
+        $this->loan($employee, total: 3000, amortization: 1000);
+        $hr = $this->hr();
+        $run = $this->payroll('2026-10', $hr);
+        $entry = $run->entries()->sole();
+        $this->finalizeRun($run, $hr);
+        $this->actingAs($employee->user)->post('/my/payslips', ['payroll_entry_id' => $entry->id])->assertRedirect();
+        $request = PayslipRequest::query()->sole();
+        $request->forceFill(['status' => 'approved'])->save();
+        $this->actingAs($employee->user)->get("/payslips/{$entry->id}")->assertOk();
+
+        $this->openToEmployees(false);
+        Notification::fake();
+
+        $this->actingAs($employee->user)->get('/my/earnings')->assertForbidden();
+        $this->actingAs($employee->user)->get('/my/payslips')->assertForbidden();
+        $this->actingAs($employee->user)->post('/my/payslips', ['payroll_entry_id' => $entry->id])->assertForbidden();
+        $this->actingAs($employee->user)->post("/my/payslips/{$request->id}/cancel")->assertForbidden();
+        $this->actingAs($employee->user)->get("/payslips/{$entry->id}")->assertForbidden();
+        $this->actingAs($employee->user)->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('flags.paySelfService', false));
+        $this->assertNotContains('payslips', array_column(app(QuickAccess::class)->for($employee->user), 'key'));
+        $this->assertArrayNotHasKey('pay', app(PersonalDataExport::class)->build($employee->user));
+        $guide = collect(app(UserGuide::class)->for($employee->user))->flatMap(fn (array $category) => array_column($category['articles'], 'slug'));
+        $this->assertNotContains('request-payslip', $guide);
+        $this->assertNotContains('my-earnings', $guide);
+
+        app(DeductionNotices::class)->assigned($employee->loans()->sole());
+        app(DeductionNotices::class)->afterFinalize($run->fresh());
+        $this->artisan('imis:notify-loan-endings')->assertSuccessful();
+        Notification::assertNothingSent();
+
+        $this->actingAs($hr)->get('/admin/hr/payroll')->assertOk();
+        $this->actingAs($hr)->get("/admin/hr/payroll/profiles/{$employee->id}")->assertOk();
+        $this->actingAs($hr)->get("/payslips/{$entry->id}")->assertOk();
+
+        // The skipped notice isn't used up: it goes out once payroll opens.
+        $this->openToEmployees(true);
+        $this->artisan('imis:notify-loan-endings')->assertSuccessful();
+        Notification::assertSentToTimes($employee->user, HrUpdate::class, 1);
+    }
+
+    public function test_payroll_is_closed_to_employees_by_default(): void
+    {
+        $this->assertFalse(SettingRegistry::default('payroll_self_service'));
+    }
+
+    private function openToEmployees(bool $open): void
+    {
+        Cache::forever(Settings::CACHE_KEY, [...Settings::all(), 'payroll_self_service' => $open]);
+        app(SettingsSnapshot::class)->values = null;
     }
 
     public function test_the_ending_soon_notice_goes_out_once(): void

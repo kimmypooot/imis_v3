@@ -11,6 +11,7 @@ use App\Models\PayrollLine;
 use App\Models\PayslipRequest;
 use App\Support\HR\Payroll\Loans;
 use App\Support\HR\Payroll\PayProfiles;
+use App\Support\Settings\Settings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
@@ -27,6 +28,8 @@ class MyEarningsController extends Controller
 {
     public function show(Request $request, Loans $loans, PayProfiles $profiles): Response
     {
+        abort_unless((bool) Settings::get('payroll_self_service'), 403, 'Payroll is not open to employees yet.');
+
         $employee = $request->user()->employee;
         abort_unless($employee instanceof Employee, 403, 'HR hasn\'t set up your employee record yet.');
 

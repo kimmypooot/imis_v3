@@ -306,9 +306,10 @@ final class DashboardTips
                 ->whereIn('status', [LeaveApplicationStatus::ForReview, LeaveApplicationStatus::Returned])->exists(),
             'leave_oic' => Settings::get('leave_approval_mode') === 'system' && LeaveApplicationStep::query()->where('role', 'supervisor')->where('assigned_to', $user->id)->exists()
                 && ApprovalDelegation::query()->where('delegator_id', $user->id)->doesntExist(),
-            'payslip_request' => $employee !== null && PayslipRequest::query()->where('employee_id', $employee->id)->doesntExist(),
+            'payslip_request' => $employee !== null && Settings::get('payroll_self_service') && PayslipRequest::query()->where('employee_id', $employee->id)->doesntExist(),
             'leave_calendar', 'service_record', 'data_corrections', 'record_access', 'dtr_missed_punch', 'dtr_sign',
-            'wellness_leave', 'monetization', 'flexible_work', 'earnings', 'learning_development', 'file_201', 'saln' => $employee !== null,
+            'wellness_leave', 'monetization', 'flexible_work', 'learning_development', 'file_201', 'saln' => $employee !== null,
+            'earnings' => $employee !== null && Settings::get('payroll_self_service'),
             'activities' => $user->can('viewAny', Activity::class),
             default => false,
         };

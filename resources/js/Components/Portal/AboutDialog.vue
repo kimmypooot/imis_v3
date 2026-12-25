@@ -31,7 +31,7 @@ const features = [
     { icon: 'key', title: 'Role-based access', text: 'Platform roles plus a role inside each system decide what you can see and launch.' },
     { icon: 'clipboard', title: 'Your HR records', text: 'Employee record, Personal Data Sheet, SALN, 201 File, Service Record and training log.' },
     { icon: 'clock', title: 'Attendance and leave', text: 'Your Daily Time Record, OB and pass slips, leave credits and CS Form No. 6.' },
-    { icon: 'database', title: 'Pay', text: 'Your earnings and deductions, and payslips on request.' },
+    ...(page.props.flags?.paySelfService ? [{ icon: 'database', title: 'Pay', text: 'Your earnings and deductions, and payslips on request.' }] : []),
     { icon: 'calendar', title: 'Calendar of Activities', text: 'What every office has coming up, with a printable monthly sheet.' },
     { icon: 'search', title: 'Find anything fast', text: 'Search systems, offices and announcements, or press Ctrl+K to jump to any page.' },
     { icon: 'bell', title: 'Always informed', text: 'Announcements and what needs your attention are on the dashboard; notices arrive under the bell.' },

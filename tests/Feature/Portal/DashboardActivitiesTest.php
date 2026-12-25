@@ -16,9 +16,12 @@ use App\Models\User;
 use App\Support\Activities\UpcomingActivities;
 use App\Support\Portal\AtAGlance;
 use App\Support\Portal\QuickAccess;
+use App\Support\Settings\Settings;
+use App\Support\Settings\SettingsSnapshot;
 use Database\Seeders\LeaveTypeSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -35,6 +38,9 @@ class DashboardActivitiesTest extends TestCase
 
     public function test_shortcuts_follow_access(): void
     {
+        Cache::forever(Settings::CACHE_KEY, [...Settings::all(), 'payroll_self_service' => true]);
+        app(SettingsSnapshot::class)->values = null;
+
         $staff = $this->userWith(['activities.view']);
 
         $this->assertSame(['activities'], array_column(app(QuickAccess::class)->for($staff), 'key'));

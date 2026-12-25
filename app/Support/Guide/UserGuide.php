@@ -8,6 +8,7 @@ use App\Support\HR\Leave\ForcedLeaveSchedules;
 use App\Support\HR\Leave\LeaveApplications;
 use App\Support\HR\Payroll\PayrollAccounting;
 use App\Support\HR\Payroll\PayslipApprovers;
+use App\Support\Settings\Settings;
 use Illuminate\Support\Str;
 
 /**
@@ -119,6 +120,8 @@ class UserGuide
             'leaveScheduler' => app(ForcedLeaveSchedules::class)->canOpen($user),
             // Supervises or heads people whose entered DTR days they verify.
             'dtrVerifier' => app(DtrEntryVerification::class)->employeeIdsFor($user)->isNotEmpty(),
+            // Everyone, while payroll is open to employees.
+            'paySelfService' => (bool) Settings::get('payroll_self_service'),
             // The head of HRD, or someone designated head of HRD.
             'payslipApprover' => app(PayslipApprovers::class)->isApprover($user),
             // The Accountant III (or `payroll.tax`), who enters withholding tax.

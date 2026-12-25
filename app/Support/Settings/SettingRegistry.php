@@ -209,6 +209,14 @@ final class SettingRegistry
                 'default' => null,
                 'constraints' => ['max' => 150],
             ],
+            // HR-8: off until payroll is ready for staff. HRD's and Accounting's payroll pages don't depend on it.
+            'payroll_self_service' => [
+                'type' => SettingType::Boolean,
+                'group' => SettingGroup::HumanResources,
+                'label' => 'Payroll: open to employees',
+                'description' => 'Let employees see My Earnings & Deductions and My Payslips, request payslips, and get notices about their deductions. Off, these are hidden and closed to everyone; HRD and Accounting keep their payroll pages.',
+                'default' => false,
+            ],
             // SALN: the 2025 form's multiple-marriages lines apply only where
             // the law allows more than one marriage; HRD switches the question
             // on from SALN Compliance. Off, the form prints "Not Applicable".

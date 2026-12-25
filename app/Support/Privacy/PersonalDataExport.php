@@ -23,9 +23,11 @@ use App\Models\SalaryNotice;
 use App\Models\Saln;
 use App\Models\User;
 use App\Support\HR\Pds\PdsReader;
+use App\Support\Settings\Settings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use ZipArchive;
@@ -74,7 +76,7 @@ class PersonalDataExport
     {
         $hasEmployee = $user->employee()->exists();
 
-        return collect(self::SECTIONS)
+        return self::offered()
             ->filter(fn (array $section) => $hasEmployee || ! $section['employee'])
             ->map(fn (array $section, string $key) => ['key' => $key, 'label' => $section['label'], 'description' => $section['description']])
             ->values()
@@ -86,7 +88,17 @@ class PersonalDataExport
      */
     public static function sectionKeys(): array
     {
-        return array_keys(self::SECTIONS);
+        return self::offered()->keys()->all();
+    }
+
+    /**
+     * The sections on offer: pay only while payroll is open to employees.
+     *
+     * @return Collection<string, array{label: string, description: string, employee: bool}>
+     */
+    private static function offered(): Collection
+    {
+        return collect(self::SECTIONS)->reject(fn (array $section, string $key) => $key === 'pay' && ! Settings::get('payroll_self_service'));
     }
 
     /**
@@ -97,7 +109,7 @@ class PersonalDataExport
     {
         $user->loadMissing('organizationalUnit', 'activeRoles', 'employee');
         $employee = $user->employee;
-        $chosen = collect(self::SECTIONS)
+        $chosen = self::offered()
             ->filter(fn (array $section, string $key) => ($sections === null || in_array($key, $sections, true)) && ($employee !== null || ! $section['employee']));
 
         $data = [

@@ -123,8 +123,8 @@ export const portalNavItems = [
                 section: 'Payroll',
                 icon: 'database',
                 items: [
-                    { label: 'My Earnings & Deductions', href: '/my/earnings', icon: 'chartBar', keywords: 'salary pay' },
-                    { label: 'My Payslips', href: '/my/payslips', icon: 'documentText', keywords: 'salary pay' },
+                    { label: 'My Earnings & Deductions', href: '/my/earnings', icon: 'chartBar', flag: 'paySelfService', keywords: 'salary pay' },
+                    { label: 'My Payslips', href: '/my/payslips', icon: 'documentText', flag: 'paySelfService', keywords: 'salary pay' },
                     { label: 'Payslip Approvals', href: '/payslips/approvals', icon: 'checkCircle', flag: 'payslipApprover' },
                     { label: 'Payroll Tax Review', href: '/payroll/tax-review', icon: 'checkCircle', flag: 'payrollTaxReviewer', badge: 'payrollTaxReviews' },
                 ],

@@ -4,6 +4,7 @@ namespace App\Support\Portal;
 
 use App\Models\Activity;
 use App\Models\User;
+use App\Support\Settings\Settings;
 
 /**
  * The welcome banner's round shortcuts: the same five for everyone, each
@@ -24,7 +25,7 @@ class QuickAccess
         return array_values(array_filter([
             $hasRecord ? ['key' => 'leave', 'label' => 'File Leave', 'href' => '/my/leave/apply', 'icon' => 'pencil'] : null,
             $hasRecord ? ['key' => 'dtr', 'label' => 'My DTR', 'href' => '/my/dtr', 'icon' => 'clock'] : null,
-            $hasRecord ? ['key' => 'payslips', 'label' => 'My Payslip', 'href' => '/my/payslips', 'icon' => 'documentText'] : null,
+            $hasRecord && Settings::get('payroll_self_service') ? ['key' => 'payslips', 'label' => 'My Payslip', 'href' => '/my/payslips', 'icon' => 'documentText'] : null,
             $hasRecord ? ['key' => 'pds', 'label' => 'My PDS', 'href' => '/my/pds', 'icon' => 'user'] : null,
             $user->can('viewAny', Activity::class) ? ['key' => 'activities', 'label' => 'Calendar', 'href' => '/activities', 'icon' => 'calendar'] : null,
         ]));

@@ -8,6 +8,7 @@ use App\Models\PayrollEntry;
 use App\Models\PayslipRequest;
 use App\Support\HR\Payroll\PayslipApprovers;
 use App\Support\HR\Payroll\PayslipRequests;
+use App\Support\Settings\Settings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -59,6 +60,8 @@ class MyPayslipController extends Controller
 
     private function employee(Request $request): Employee
     {
+        abort_unless((bool) Settings::get('payroll_self_service'), 403, 'Payroll is not open to employees yet.');
+
         $employee = $request->user()->employee;
         abort_unless($employee, 403, 'HR hasn\'t set up your employee record yet.');
 

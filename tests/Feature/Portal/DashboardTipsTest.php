@@ -9,8 +9,11 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Portal\DashboardTips;
+use App\Support\Settings\Settings;
+use App\Support\Settings\SettingsSnapshot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -24,6 +27,9 @@ class DashboardTipsTest extends TestCase
 
     public function test_tips_only_show_to_the_people_they_apply_to(): void
     {
+        Cache::forever(Settings::CACHE_KEY, [...Settings::all(), 'payroll_self_service' => true]);
+        app(SettingsSnapshot::class)->values = null;
+
         $employee = Employee::factory()->create();
         $employeeTips = $this->keys($employee->user);
         $this->assertContains('payslip_request', $employeeTips);

@@ -5,7 +5,10 @@ namespace Tests\Feature;
 use App\Models\Employee;
 use App\Models\User;
 use App\Support\Privacy\PersonalDataExport;
+use App\Support\Settings\Settings;
+use App\Support\Settings\SettingsSnapshot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -60,6 +63,9 @@ class MyDataExportTest extends TestCase
 
     public function test_every_section_builds_for_an_employee(): void
     {
+        Cache::forever(Settings::CACHE_KEY, [...Settings::all(), 'payroll_self_service' => true]);
+        app(SettingsSnapshot::class)->values = null;
+
         $user = User::factory()->create();
         Employee::factory()->for($user)->create(['biometric_id' => '1042']);
 

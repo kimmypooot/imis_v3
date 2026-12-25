@@ -95,6 +95,8 @@ class HandleInertiaRequests extends Middleware
                 'leaveScheduler' => app(ForcedLeaveSchedules::class)->canOpen($user),
                 // DTR: supervises or heads people whose entered days they verify.
                 'dtrVerifier' => app(DtrEntryVerification::class)->employeeIdsFor($user)->isNotEmpty(),
+                // HR-8: whether employees may open their own earnings and payslips.
+                'paySelfService' => (bool) Settings::get('payroll_self_service'),
                 // HR-8: the head of HRD, or someone designated head of HRD.
                 'payslipApprover' => app(PayslipApprovers::class)->isApprover($user),
                 // HR-8: the Accountant III (or `payroll.tax`), who enters withholding tax on payrolls.

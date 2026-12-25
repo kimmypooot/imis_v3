@@ -4853,6 +4853,13 @@ per employee by the Accountant III after HRD submits the payroll (see
 below), not computed; payslip requests are
 approved by the head of HRD or whoever is designated head of HRD.
 
+**Open to employees** (`payroll_self_service`, HR settings, off by default):
+while off, My Earnings & Deductions, My Payslips, the employee's own payslip
+link, the dashboard shortcut and tips, the guide articles, deduction notices
+and the pay part of "Download my data" are closed to everyone. The payroll
+pages under `/admin/hr/payroll`, payslip approvals and Payroll Tax Review
+don't depend on it.
+
 ### Data (`2026_11_02_090000_create_payroll_tables`)
 - `pay_components` (`PayComponent`): allowance, deduction and loan types.
   `kind` (`PayComponentKind`: earning, deduction, loan) and `method`

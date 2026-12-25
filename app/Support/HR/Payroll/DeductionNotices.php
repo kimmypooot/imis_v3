@@ -7,6 +7,7 @@ use App\Models\PayrollEntry;
 use App\Models\PayrollRun;
 use App\Notifications\HrUpdate;
 use App\Support\Notifications\NotificationTemplates;
+use App\Support\Settings\Settings;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\Cache;
  * deductions: assigned, changed, suspended, resumed, cancelled, on a
  * finalized payslip, nearly done, and done. Every notice points to
  * "My Earnings & Deductions". Amounts are left out of the text on purpose:
- * the page shows them to the employee alone.
+ * the page shows them to the employee alone. None are sent while payroll is
+ * closed to employees (`payroll_self_service`).
  */
 class DeductionNotices
 {
@@ -53,6 +55,10 @@ class DeductionNotices
      */
     public function afterFinalize(PayrollRun $run): void
     {
+        if (! Settings::get('payroll_self_service')) {
+            return;
+        }
+
         $run->entries()->whereNull('cancelled_at')
             ->whereHas('lines', fn ($query) => $query->whereNotNull('employee_loan_id'))
             ->with(['lines' => fn ($query) => $query->whereNotNull('employee_loan_id'), 'employee.user'])
@@ -75,7 +81,8 @@ class DeductionNotices
      */
     public function endingSoon(EmployeeLoan $loan, int $monthsLeft): bool
     {
-        if (! Cache::add("deduction-ending:{$loan->id}:{$monthsLeft}", true, now()->addDays(45))) {
+        // Checked before the cache key, so the notice still goes out once payroll opens.
+        if (! Settings::get('payroll_self_service') || ! Cache::add("deduction-ending:{$loan->id}:{$monthsLeft}", true, now()->addDays(45))) {
             return false;
         }
 
@@ -92,6 +99,10 @@ class DeductionNotices
      */
     private function send(EmployeeLoan $loan, string $template, array $values): void
     {
+        if (! Settings::get('payroll_self_service')) {
+            return;
+        }
+
         $loan->loadMissing('employee.user');
         $loan->employee->user->notify(new HrUpdate(...NotificationTemplates::render($template, $values), url: self::URL));
     }

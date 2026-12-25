@@ -9,6 +9,7 @@ use App\Models\PayrollRun;
 use App\Models\PayslipRequest;
 use App\Models\User;
 use App\Support\HR\Payroll\PayrollAccounting;
+use App\Support\Settings\Settings;
 
 /**
  * HR-8 payroll: payrolls, pay components, pay profiles, loans, payslips.
@@ -55,7 +56,7 @@ class PayrollRunPolicy
 
     /**
      * A payslip: payroll staff see anyone's; the employee sees their own
-     * once a request for it is approved.
+     * once a request for it is approved, while payroll is open to employees.
      */
     public function viewPayslip(User $user, PayrollEntry $entry): bool
     {
@@ -63,7 +64,7 @@ class PayrollRunPolicy
             return $entry->run->isFinalized() || $user->hasPermission(PermissionName::PayrollManage->value);
         }
 
-        return $entry->employee->user_id === $user->id && $entry->run->isFinalized() && ! $entry->isCancelled()
+        return Settings::get('payroll_self_service') && $entry->employee->user_id === $user->id && $entry->run->isFinalized() && ! $entry->isCancelled()
             && PayslipRequest::query()->where('payroll_entry_id', $entry->id)->where('status', 'approved')->exists();
     }
 }
