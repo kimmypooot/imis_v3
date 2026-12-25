@@ -66,6 +66,8 @@ const fields = (system) => ({
     status: system?.status ?? 'active',
     visibility: system?.visibility ?? 'authenticated',
     sort_order: system?.sort_order ?? 0,
+    new_until: system?.new_until ?? '',
+    retires_on: system?.retires_on ?? '',
     external: system?.external ?? true,
     featured: system?.featured ?? false,
     requires_access: system?.requires_access ?? false,
@@ -300,6 +302,12 @@ const canSaveDetails = computed(() => (isNew.value ? can('applications.create') 
                         <FormGroup id="system-visibility" label="Visible to" required :error="form.errors.visibility">
                             <Select id="system-visibility" v-model="form.visibility" :options="options.visibilityOptions" />
                         </FormGroup>
+                        <div>
+                            <TextInput id="system-new-until" v-model="form.new_until" type="date" label="New until" helper-text="Shows a “New” badge through this date." :error="form.errors.new_until" />
+                        </div>
+                        <div>
+                            <TextInput id="system-retires-on" v-model="form.retires_on" type="date" label="Retires on" helper-text="Shows “Retiring” through this date, then “Archive”. Does not block access." :error="form.errors.retires_on" />
+                        </div>
                         <div class="space-y-2 sm:col-span-2 lg:col-span-3">
                             <Checkbox id="system-requires-access" v-model="form.requires_access" label="Restricted — only people with a role in this system can launch it" />
                             <Checkbox id="system-external" v-model="form.external" label="External system (opens outside IMIS)" />

@@ -13,6 +13,7 @@ use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -55,6 +56,34 @@ class SystemDirectoryTest extends TestCase
                 ->where('directory.categories.3.divisions.0.key', 'other')
                 ->where('directory.categories.3.divisions.0.system_ids', [$loose->id])
                 ->has('directory.systems', 3));
+    }
+
+    #[DataProvider('lifecycleDates')]
+    public function test_a_system_shows_its_lifecycle(?string $newUntil, ?string $retiresOn, ?string $expected): void
+    {
+        $this->travelTo('2026-12-31 23:30:00');
+        $system = Application::factory()->create(['new_until' => $newUntil, 'retires_on' => $retiresOn]);
+
+        $this->actingAs(User::factory()->create())
+            ->get('/dashboard')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where("directory.systems.{$system->id}.lifecycle", $expected)
+                ->where("directory.systems.{$system->id}.retires_on", $retiresOn)
+                // A label only: a retired system still opens.
+                ->where("directory.systems.{$system->id}.url", $system->url));
+    }
+
+    /** @return array<string, array{?string, ?string, ?string}> */
+    public static function lifecycleDates(): array
+    {
+        return [
+            'no dates' => [null, null, null],
+            'last day as new' => ['2026-12-31', null, 'new'],
+            'no longer new' => ['2026-12-30', null, null],
+            'last day before retiring' => [null, '2026-12-31', 'retiring'],
+            'retired' => [null, '2026-12-30', 'archive'],
+            'retirement wins over new' => ['2027-01-31', '2027-01-31', 'retiring'],
+        ];
     }
 
     public function test_divisions_and_their_systems_are_alphabetical_ignoring_display_order(): void

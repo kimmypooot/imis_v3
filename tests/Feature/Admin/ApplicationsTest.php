@@ -83,6 +83,25 @@ class ApplicationsTest extends TestCase
         $response->assertInertia(fn ($page) => $page->has('applications', 1));
     }
 
+    public function test_lifecycle_dates_can_be_set_cleared_and_must_be_dates(): void
+    {
+        $user = $this->userWithPermission('applications.update');
+        $application = Application::factory()->create();
+        $save = fn (array $dates) => $this->actingAs($user)->put("/admin/applications/{$application->id}", [
+            'name' => $application->name, 'status' => 'active', 'visibility' => 'authenticated', 'sort_order' => 0, ...$dates,
+        ]);
+
+        $save(['new_until' => '2027-01-31', 'retires_on' => '2027-12-31'])->assertSessionHasNoErrors();
+        $this->assertSame('2027-01-31', $application->refresh()->new_until->toDateString());
+        $this->assertSame('2027-12-31', $application->retires_on->toDateString());
+
+        $save(['new_until' => 'soon', 'retires_on' => 'later'])->assertSessionHasErrors(['new_until', 'retires_on']);
+
+        $save(['new_until' => '', 'retires_on' => ''])->assertSessionHasNoErrors();
+        $this->assertNull($application->refresh()->new_until);
+        $this->assertNull($application->retires_on);
+    }
+
     public function test_unauthorized_user_cannot_create_an_application(): void
     {
         $user = User::factory()->create();

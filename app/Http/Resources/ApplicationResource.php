@@ -38,6 +38,8 @@ class ApplicationResource extends JsonResource
             'under_maintenance' => $this->under_maintenance,
             'maintenance_message' => $this->maintenance_message,
             'maintenance_started_at' => $this->maintenance_started_at?->toIso8601String(),
+            'lifecycle' => $this->lifecycle(),
+            'retires_on' => $this->retires_on?->toDateString(),
             'category' => $this->category,
             'external' => $this->external,
             'featured' => $this->featured,

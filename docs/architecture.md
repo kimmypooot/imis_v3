@@ -2299,9 +2299,16 @@ the system name rather than inside the button. The Details link and
 explanatory note were removed. A system's maintenance message still shows
 in the dashboard's System status card and on its details page.
 
+### Lifecycle badges
+`applications.new_until` and `retires_on` (optional dates, set in the system
+form) drive a badge beside the name and a border tint on the system card, resolved by
+`Application::lifecycle()`: **New** through its date, **Retiring** with the
+date through that day, then **Archive**. Retirement wins over new. They are
+labels only: access, launching and maintenance are unaffected.
+
 ### Card styling
 Division and system cards keep the legacy layout (icon beside the
-details, a 2-line description clamp, an "online" dot on launchable
+details, a description clamp (3 lines on system cards), an "online" dot on launchable
 systems) and their full-width buttons ("View Systems (n)", "Access
 System", with their hover styles), but the cards themselves are flat: a
 bordered card with no shadow, lift or accent bar. A division card is

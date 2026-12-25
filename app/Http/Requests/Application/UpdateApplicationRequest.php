@@ -41,6 +41,8 @@ class UpdateApplicationRequest extends FormRequest
             'listed_committee_ids' => ['sometimes', 'array'],
             'listed_committee_ids.*' => ['integer', 'distinct', 'exists:committees,id'],
             'sort_order' => ['required', 'integer', 'min:0'],
+            'new_until' => ['nullable', 'date_format:Y-m-d'],
+            'retires_on' => ['nullable', 'date_format:Y-m-d'],
             ...$this->hubDatabaseRules(),
         ];
     }

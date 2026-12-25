@@ -25,7 +25,7 @@ use Illuminate\Database\Eloquent\Relations\MorphToMany;
 #[Fillable([
     'name', 'short_name', 'description', 'icon', 'url', 'category',
     'external', 'featured', 'status', 'visibility', 'requires_access', 'sort_order', 'organizational_unit_id',
-    'database_name', 'database_username',
+    'database_name', 'database_username', 'new_until', 'retires_on',
 ])]
 class Application extends Model
 {
@@ -56,7 +56,23 @@ class Application extends Model
             'under_maintenance' => 'boolean',
             'maintenance_started_at' => 'datetime',
             'hub_connected_at' => 'datetime',
+            'new_until' => 'date:Y-m-d',
+            'retires_on' => 'date:Y-m-d',
         ];
+    }
+
+    /**
+     * The directory badge: 'retiring' through its last day, 'archive' after
+     * it (the system stays launchable), or 'new' through its "New until"
+     * date. Retirement wins over new.
+     */
+    public function lifecycle(): ?string
+    {
+        if ($this->retires_on) {
+            return $this->retires_on->gte(today()) ? 'retiring' : 'archive';
+        }
+
+        return $this->new_until?->gte(today()) ? 'new' : null;
     }
 
     /**

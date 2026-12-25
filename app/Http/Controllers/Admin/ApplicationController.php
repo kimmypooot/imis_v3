@@ -72,6 +72,8 @@ class ApplicationController extends Controller
                 'status' => $application->status->value,
                 'visibility' => $application->visibility->value,
                 'maintenance_started_at' => $application->maintenance_started_at?->toIso8601String(),
+                'new_until' => $application->new_until?->toDateString(),
+                'retires_on' => $application->retires_on?->toDateString(),
                 'office' => $application->organizationalUnit?->short_name ?: $application->organizationalUnit?->name,
                 'users_count' => $application->access_grants_count,
                 'deletable' => $application->status === Status::Inactive || $application->access_grants_count === 0,

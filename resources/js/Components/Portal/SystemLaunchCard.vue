@@ -1,7 +1,9 @@
 <script setup>
 import { computed } from 'vue';
 import Icon from '@cscro8/ui/Components/UI/Icon.vue';
+import Badge from '@cscro8/ui/Components/UI/Badge.vue';
 import ExternalLinkIndicator from './ExternalLinkIndicator.vue';
+import { formatCalendarDate } from '../../Utils/datetime';
 
 /**
  * A system card in the division drill-down, after the legacy dashboard's
@@ -16,6 +18,9 @@ import ExternalLinkIndicator from './ExternalLinkIndicator.vue';
  * - Under Maintenance            under maintenance, no url
  * - No Access                    restricted and no role
  * - Not configured yet           no url set yet
+ *
+ * Separately, `lifecycle` tints the border and adds a badge: New, Retiring
+ * (with its date) or Archive. It never changes who can launch.
  */
 const props = defineProps({
     system: { type: Object, required: true },
@@ -34,6 +39,18 @@ const state = computed(() => {
 
 const launchable = computed(() => state.value.kind === 'launch' || state.value.kind === 'bypass');
 
+const lifecycles = {
+    new: { tone: 'success', card: 'border-success-border bg-surface hover:border-success/50' },
+    retiring: { tone: 'danger', card: 'border-danger-border bg-surface hover:border-danger/50' },
+    archive: { tone: 'neutral', card: 'border-border bg-surface-muted hover:border-success/50' },
+};
+const lifecycle = computed(() => lifecycles[props.system.lifecycle] ?? null);
+// "December 31, 2026" → "Dec. 31, 2026", to keep the badge small (May has nothing to shorten).
+const shortDate = (value) => formatCalendarDate(value).replace(/(\p{L}{3})\p{L}+/u, '$1.');
+const lifecycleLabel = computed(
+    () => ({ new: 'New', retiring: `Retiring ${shortDate(props.system.retires_on)}`, archive: 'Archive' })[props.system.lifecycle],
+);
+
 // One line, 36px tall: the role is shown under the name instead.
 const button = 'flex min-h-9 w-full items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap';
 const disabledLabels = { maintenance: 'Under Maintenance', locked: 'No Access', unconfigured: 'Not configured yet' };
@@ -41,7 +58,7 @@ const disabledLabels = { maintenance: 'Under Maintenance', locked: 'No Access', 
 
 <template>
     <!-- Not itself clickable (the button below is), so only a faint hover tint. -->
-    <article class="flex h-full rounded-lg border border-border bg-surface card-interactive hover:border-success/50">
+    <article class="flex h-full rounded-lg border card-interactive" :class="lifecycle?.card ?? 'border-border bg-surface hover:border-success/50'">
         <div class="flex w-full flex-col gap-2 p-4">
             <div class="flex items-center gap-3">
                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-success-bg text-success-fg" aria-hidden="true">
@@ -55,6 +72,7 @@ const disabledLabels = { maintenance: 'Under Maintenance', locked: 'No Access', 
                             aria-hidden="true"
                         />
                         {{ system.name }}
+                        <Badge v-if="lifecycle" :tone="lifecycle.tone" class="ml-1 align-middle whitespace-nowrap">{{ lifecycleLabel }}</Badge>
                     </h3>
                     <span
                         v-if="state.badge"
@@ -68,7 +86,7 @@ const disabledLabels = { maintenance: 'Under Maintenance', locked: 'No Access', 
                 </div>
             </div>
 
-            <p v-if="system.description" class="line-clamp-2 flex-1 text-sm leading-snug text-text-muted">
+            <p v-if="system.description" class="line-clamp-3 flex-1 text-sm leading-snug text-text-muted">
                 {{ system.description }}
             </p>
             <div v-else class="flex-1" />
