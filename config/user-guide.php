@@ -228,6 +228,7 @@ return [
                     ],
                     'tips' => [
                         'Your signature goes only on what you choose to sign electronically. Leave forms and Daily Time Records are signed by hand, as COA requires wet signatures.',
+                        'If you head the ORD or HRD, TRAINS also prints your saved signature on the certificates of online trainings.',
                     ],
                     'link' => ['label' => 'My Employee Record', 'href' => '/my/employee-record'],
                 ],
