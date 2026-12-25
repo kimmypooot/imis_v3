@@ -184,6 +184,12 @@ enum AuditEvent: string
     case ApprovalDelegationCreated = 'approval_delegation.created';
     case ApprovalDelegationEnded = 'approval_delegation.ended';
     case LeaveDesignationDeleted = 'leave_designation.deleted';
+    case LeaveCreditDocumentViewed = 'leave_credit.document_viewed';
+
+    case ForcedLeaveScheduleViewed = 'forced_leave_schedule.viewed';
+    case ForcedLeaveScheduleSaved = 'forced_leave_schedule.saved';
+    case ForcedLeaveScheduleApproved = 'forced_leave_schedule.approved';
+
     // HR-6c: monetization / terminal leave, flexible work and weekly reports.
     case LeaveMonetizationRequested = 'leave_monetization.requested';
     case LeaveMonetizationDecided = 'leave_monetization.decided';

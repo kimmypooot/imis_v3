@@ -4526,6 +4526,24 @@ default, or `system`, the HR-6b chain kept for reference). CSC OM No. 26,
 s. 2026 (Revised Compressed Workweek and Energy Conservation Protocols)
 sets the work arrangements and how leave is charged.
 
+**CSC OM No. 59, s. 2026** (forced leave): the printed Vacation and Forced
+Leave form follows its Annex A for a Regional Office
+(`LeaveApplications::annexA`): field office staff are approved by their
+Director II, Division Chiefs and Director II are recommended by the Director
+III, and Director III/IV go to the Chairperson (setting
+`hr_csc_assistant_commissioner` names who recommends the Director IV). A
+supervisor HR set still recommends. Nobody records a decision, recall or
+cancellation on their own leave. A recall ordered for service exigency
+records the written order (`recall_order`) and the days kept (`exigency_days`).
+The forced leave compliance report is the year-end review (Sec. 25: the 10
+days count what was taken or monetized; exigency days are kept; no forfeiture
+on retirement or resignation that year); HRD posts deductions by hand. Manual
+credit entries can carry a supporting document, and the employee is told of
+adjustments. Recording a recall needs `leave.manage` (the official orders it
+on paper). Heads of office enter the annual schedule at `/leave/schedule`
+(`ForcedLeaveSchedules`); the Annex A approver approves it in IMIS, and HRD
+records the Chairperson's signed approval.
+
 - **Paper process** (`LeaveApplications::file`, `signatories`, `record`):
   filing creates the application with no approval steps, and stores the
   signatories (supervisor, HR certifying officer, Head of Agency or the OIC

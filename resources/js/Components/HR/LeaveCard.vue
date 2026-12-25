@@ -26,6 +26,8 @@ const props = defineProps({
     canReverse: { type: Boolean, default: false },
     // The employee's own view: everyday words, and days reserved by open applications taken off.
     plain: { type: Boolean, default: false },
+    // HR's page: where an entry's supporting document opens from.
+    documentBase: { type: String, default: '' },
 });
 
 const emit = defineEmits(['year', 'reverse', 'correct', 'correct-month']);
@@ -243,6 +245,7 @@ const total = (key, field) => props.monthly.months.reduce((sum, month) => sum + 
                             <td class="py-2 pr-4 align-top"><span class="font-medium">{{ line.code }}</span></td>
                             <td class="py-2 pr-4 align-top">
                                 {{ line.particulars }}
+                                <a v-if="documentBase && line.document_name" :href="`${documentBase}/${line.id}/document`" class="block text-xs text-link hover:underline">{{ line.document_name }}</a>
                                 <div class="text-xs text-text-muted no-underline">
                                     {{ line.kind_label }}<template v-if="line.recorded_by"> · {{ line.recorded_by }}</template>
                                 </div>

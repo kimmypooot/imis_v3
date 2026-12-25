@@ -16,6 +16,7 @@ import InputError from '@cscro8/ui/Components/Forms/InputError.vue';
 import HelperText from '@cscro8/ui/Components/Forms/HelperText.vue';
 import FileInput from '@cscro8/ui/Components/Forms/FileInput.vue';
 import Textarea from '@cscro8/ui/Components/Forms/Textarea.vue';
+import RecallOrderFields from '../../../../Components/HR/RecallOrderFields.vue';
 import { formatCalendarDate } from '../../../../Utils/datetime';
 import { leaveDates, leaveStatusTones } from '../../../../Components/HR/leaveStatus';
 
@@ -46,7 +47,7 @@ const awaiting = (row) => row.on_paper && row.status === 'for_review';
 
 // An approved leave can be recalled from a date: the days from then on are given back to the credits.
 const recalling = ref(null);
-const recall = useForm({ effective_date: '', reason: '', scan: null });
+const recall = useForm({ effective_date: '', reason: '', scan: null, service_exigency: false, required_work: '', why_not_deferred: '', issuing_authority: '' });
 const openRecall = (row) => {
     recalling.value = row;
     recall.reset();
@@ -169,6 +170,7 @@ const columns = [
                 <Textarea id="recall-reason" v-model="recall.reason" class="mt-1" required />
                 <InputError :message="recall.errors.reason" />
             </div>
+            <RecallOrderFields :form="recall" />
             <div>
                 <InputLabel for="recall-scan">Scan of the signed recall (optional)</InputLabel>
                 <FileInput id="recall-scan" v-model="recall.scan" class="mt-1" accept="application/pdf,image/jpeg,image/png" :max-size-mb="10" :invalid="!!recall.errors.scan" hint="PDF, JPG or PNG, up to 10 MB." />

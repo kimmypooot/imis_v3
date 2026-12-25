@@ -287,6 +287,15 @@ final class SettingRegistry
                 'default' => 'Atty. Marilyn B. Yap, DPA',
                 'constraints' => ['max' => 150],
             ],
+            // CSC OM No. 59, s. 2026, Annex A: recommends the Director IV's vacation and forced leave.
+            'hr_csc_assistant_commissioner' => [
+                'type' => SettingType::String,
+                'group' => SettingGroup::HumanResources,
+                'label' => 'Assistant Commissioner for Support and Administrative Services',
+                'description' => 'Recommends the vacation and forced leave of the Director IV on the printed form. Empty: the line is left blank.',
+                'default' => '',
+                'constraints' => ['max' => 150],
+            ],
             'hr_service_record_branch' => [
                 'type' => SettingType::String,
                 'group' => SettingGroup::HumanResources,

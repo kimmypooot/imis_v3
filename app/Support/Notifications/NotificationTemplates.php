@@ -133,6 +133,24 @@ final class NotificationTemplates
             'placeholders' => ['reference_number' => 'LV-2026-00123', 'recall_from' => 'December 10, 2026', 'reason' => 'Needed at the office.', 'restored' => '3.75 days were given back to your credits.'],
         ],
 
+        'leave_adjusted' => [
+            'group' => 'Leave',
+            'label' => 'Leave credits adjusted',
+            'description' => 'To the employee, when HR post an adjustment, reversal or correction on their leave card.',
+            'title' => 'Your leave card was adjusted',
+            'message' => '{leave_type} {amount} day(s): {particulars}',
+            'placeholders' => ['leave_type' => 'Vacation Leave', 'amount' => '+5', 'particulars' => 'Restored under OM No. 59, s. 2026.'],
+        ],
+
+        'leave_schedule_approved' => [
+            'group' => 'Leave',
+            'label' => 'Forced leave schedule approved',
+            'description' => 'To the employee, when their forced leave dates for the year are approved.',
+            'title' => 'Forced leave {year} scheduled',
+            'message' => 'Your forced leave dates are approved: {dates}. File CS Form No. 6 for them.',
+            'placeholders' => ['year' => '2027', 'dates' => 'Mar 1, Mar 2'],
+        ],
+
         // HR requests.
         'monetization_approved' => [
             'group' => 'HR requests',

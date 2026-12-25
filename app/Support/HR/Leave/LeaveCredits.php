@@ -12,6 +12,7 @@ use App\Models\LeaveLedgerEntry;
 use App\Models\LeaveType;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as BaseCollection;
 use Illuminate\Support\Facades\DB;
@@ -242,6 +243,7 @@ class LeaveCredits
                     'particulars' => $entry->particulars,
                     'recorded_by' => $entry->recorder?->name,
                     'reverses_id' => $entry->reverses_id,
+                    'document_name' => $entry->document_name,
                 ];
             });
 
@@ -409,6 +411,7 @@ class LeaveCredits
             'entry_date' => ['required', 'date', 'after:1900-01-01'],
             'amount' => ['required', 'numeric', 'between:-999,999', 'not_in:0'],
             'particulars' => ['required', 'string', 'max:500'],
+            'document' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:'.LeaveApplications::ATTACHMENT_KILOBYTES],
         ];
     }
 
@@ -429,7 +432,16 @@ class LeaveCredits
             throw ValidationException::withMessages(['amount' => 'An opening balance can\'t be negative.']);
         }
 
-        return $this->post($employee, $type, LedgerEntryKind::from($data['kind']), (float) $data['amount'], Carbon::parse($data['entry_date']), $data['particulars'], $actor);
+        $entry = $this->post($employee, $type, LedgerEntryKind::from($data['kind']), (float) $data['amount'], Carbon::parse($data['entry_date']), $data['particulars'], $actor);
+
+        if (($file = $data['document'] ?? null) instanceof UploadedFile) {
+            $entry->forceFill([
+                'document_path' => $file->store("hr/leave/{$employee->id}", LeaveApplications::DISK),
+                'document_name' => Str::limit($file->getClientOriginalName(), 250, ''),
+            ])->save();
+        }
+
+        return $entry;
     }
 
     /**

@@ -7,10 +7,7 @@ use App\Enums\LeaveApplicationStatus;
 use App\Http\Controllers\Controller;
 use App\Models\LeaveApplication;
 use App\Models\LeaveCancellationRequest;
-use App\Models\LeaveDesignation;
-use App\Models\User;
 use App\Support\HR\Leave\LeaveApplications;
-use App\Support\HR\Leave\Supervisors;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -44,21 +41,8 @@ class LeaveApplicationController extends Controller
                 ->latest('date_from')->latest('id')->get()
                 ->map(fn (LeaveApplication $application) => $applications->present($application)),
             'canDecide' => $request->user()->hasPermission('leave.manage'),
-            'canRecall' => $request->user()->hasPermission('leave.manage') || $this->isHeadOfAgencyOrOic($request->user()),
+            'canRecall' => $request->user()->hasPermission('leave.manage'),
         ]);
-    }
-
-    private function isHeadOfAgencyOrOic(User $user): bool
-    {
-        $supervisors = app(Supervisors::class);
-
-        // Director IV (Head of Agency)
-        if ($supervisors->headOfAgency()?->id === $user->id) {
-            return true;
-        }
-
-        // Officer-in-charge acting for the Head of Agency
-        return LeaveDesignation::query()->activeOn()->where('designee_id', $user->id)->exists();
     }
 
     /** HRD approve or reject an employee's request to cancel an approved leave. */
@@ -96,7 +80,11 @@ class LeaveApplicationController extends Controller
             'effective_date' => ['required', 'date', 'after:1990-01-01'],
             'reason' => ['required', 'string', 'max:1000'],
             'scan' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:'.LeaveApplications::ATTACHMENT_KILOBYTES],
-        ], ['reason.required' => 'Give the reason for the recall.'], ['effective_date' => 'recall date', 'scan' => 'signed recall']);
+            'service_exigency' => ['boolean'],
+            'required_work' => ['nullable', 'required_if_accepted:service_exigency', 'string', 'max:1000'],
+            'why_not_deferred' => ['nullable', 'required_if_accepted:service_exigency', 'string', 'max:1000'],
+            'issuing_authority' => ['nullable', 'required_if_accepted:service_exigency', 'string', 'max:150'],
+        ], ['reason.required' => 'Give the reason for the recall.'], ['effective_date' => 'recall date', 'scan' => 'signed recall', 'why_not_deferred' => 'why it can\'t be deferred']);
 
         $application = $applications->recall($application, $request->user(), $data);
 
@@ -104,6 +92,7 @@ class LeaveApplicationController extends Controller
             'from' => $application->recall_from->toDateString(),
             'credits_restored' => (float) $application->recalled_days,
             'whole' => $application->status === LeaveApplicationStatus::Recalled,
+            'service_exigency' => $request->boolean('service_exigency'),
         ]);
 
         return back()->with('status', "**{$application->reference_number}** was recalled from **".$application->recall_from->format('M j, Y').'**; '.((float) $application->recalled_days > 0 ? '**'.number_format((float) $application->recalled_days, 3).'** credit(s) given back.' : 'no credits to give back.'));

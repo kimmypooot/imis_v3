@@ -55,6 +55,8 @@ class LeaveApplication extends Model
             'recalled_at' => 'datetime',
             'recall_from' => 'date:Y-m-d',
             'recalled_days' => 'decimal:3',
+            'recall_order' => 'array',
+            'exigency_days' => 'decimal:3',
         ];
     }
 

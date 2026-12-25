@@ -4,6 +4,8 @@ namespace App\Support\HR\Leave;
 
 use App\Enums\AssignmentKind;
 use App\Models\Employee;
+use App\Models\EmployeeAssignment;
+use App\Models\OrganizationalUnit;
 use App\Models\User;
 use App\Support\HR\OfficeHeads;
 use App\Support\HR\PositionTitles;
@@ -88,6 +90,14 @@ class Supervisors
             : null;
     }
 
+    /** The office someone works in today: the one they are detailed to, else their own. */
+    public function officeFor(Employee $employee): ?OrganizationalUnit
+    {
+        $detail = $this->detail($employee);
+
+        return $detail ? OrganizationalUnit::query()->find($detail->to_unit_id) : $employee->loadMissing('user.organizationalUnit')->user?->organizationalUnit;
+    }
+
     /** The Head of Agency: the Director IV, when there is exactly one active. */
     public function headOfAgency(): ?User
     {
@@ -124,17 +134,22 @@ class Supervisors
      */
     private function detailHead(Employee $employee): ?array
     {
-        $detail = $employee->assignments()
-            ->where('kind', AssignmentKind::Detail->value)
-            ->whereDate('effective_date', '<=', today())
-            ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
-            ->whereNotNull('to_unit_id')
-            ->latest('effective_date')->first();
+        $detail = $this->detail($employee);
         $head = $detail ? ($this->heads()['offices'][$detail->to_unit_id] ?? null) : null;
 
         return $head && $head->id !== $employee->user_id
             ? ['id' => $head->id, 'name' => $head->name, 'position' => PositionTitles::withoutFormer($head->position), 'source' => 'detail']
             : null;
+    }
+
+    private function detail(Employee $employee): ?EmployeeAssignment
+    {
+        return $employee->assignments()
+            ->where('kind', AssignmentKind::Detail->value)
+            ->whereDate('effective_date', '<=', today())
+            ->where(fn ($query) => $query->whereNull('end_date')->orWhereDate('end_date', '>=', today()))
+            ->whereNotNull('to_unit_id')
+            ->latest('effective_date')->first();
     }
 
     private function heads(): array

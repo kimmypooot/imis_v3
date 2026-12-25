@@ -21,6 +21,7 @@ use App\Models\EmployeeLoan;
 use App\Models\EmployeePayItem;
 use App\Models\EmploymentCertificate;
 use App\Models\Feedback;
+use App\Models\ForcedLeaveSchedule;
 use App\Models\FwaArrangement;
 use App\Models\FwaReport;
 use App\Models\Holiday;
@@ -218,6 +219,7 @@ class AppServiceProvider extends ServiceProvider
             'leave_designation' => LeaveDesignation::class,
             'approval_delegation' => ApprovalDelegation::class,
             'leave_monetization' => LeaveMonetization::class,
+            'forced_leave_schedule' => ForcedLeaveSchedule::class,
             'fwa_arrangement' => FwaArrangement::class,
             'fwa_report' => FwaReport::class,
             'ld_record' => PdsLearningDevelopment::class,
